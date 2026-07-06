@@ -121,17 +121,14 @@ def parse(tokens: list[str]) -> dict:
             }
 
         data['where'] = where
-
+        # переносим уже готовый dict с условиями и логикой в основной словарь
     else:
         return data
     
     return data
 
-# query = "SELECT name, age FROM users.csv WHERE age > 25"
-# tokens = tokenize(query)
-# parsed = parse(tokens)
-# print(parsed)
 
+# переводит значение в число, все элементы таблицы csv-file - являются строкой
 def to_number(s):
     try:
         return int(s)
@@ -171,19 +168,23 @@ def execute(parced_query: dict) -> None:
 
         if parced_query['columns'] == ["*"]:
             print(reader.fieldnames)
+            # * - значит вывод всех заголовков
         else:
             for col in parced_query['columns']:
                 print(col, end=' ')
             print()
+            # или выводим все заголовки которые указаны в запросе
+            # дополнительный print чтобы строки не слипались после end = " "
 
         where = parced_query.get('where')
-       
-        # теперь condition = parced_query['where']['conditions']
+        # where = parced_query['where']
 
         if where:
             # если условие есть
             conditions = where.get('conditions')
+            # conditions = parced_query['where']['conditions']
             logic = where.get('logic')
+            # logic = parced_query['where']['logic']
 
             for row in reader:
                 if logic is None:
@@ -205,7 +206,7 @@ def execute(parced_query: dict) -> None:
                             break
 
                 if match:
-                    # выводим строку по одной на итерацию
+                    # выводим строку по одной за итерацию
                     if parced_query['columns'] == ["*"]:
                         print(row)
                     else:
@@ -225,26 +226,20 @@ def execute(parced_query: dict) -> None:
                     print()   
             
 
-# Тест 1: простое условие
-print("=== Тест 1: age > 20 ===")
+# age > 20
 execute(parse(tokenize("SELECT name, age FROM users.csv WHERE age > 20")))
 
-# Тест 2: AND
-print("\n=== Тест 2: age > 20 AND stack = 'Python' ===")
+# AND
 execute(parse(tokenize("SELECT name, stack, age FROM users.csv WHERE age > 20 AND stack = 'Python'")))
 
-# Тест 3: OR
-print("\n=== Тест 3: stack = 'Java' OR city = 'SPB' ===")
+# OR
 execute(parse(tokenize("SELECT name, stack, city FROM users.csv WHERE stack = 'Java' OR city = 'SPB'")))
 
-# Тест 4: без WHERE
-print("\n=== Тест 4: без WHERE ===")
+# без WHERE
 execute(parse(tokenize("SELECT name, salary FROM users.csv")))
 
-# Тест 5: все колонки с условием
-print("\n=== Тест 5: SELECT * WHERE salary >= 75000 ===")
+# все колонки с условием
 execute(parse(tokenize("SELECT * FROM users.csv WHERE salary >= 75000")))
 
-# Тест 6: три условия через AND
-print("\n=== Тест 6: city = 'MSK' AND age < 40 AND salary > 80000 ===")
+# три условия через AND
 execute(parse(tokenize("SELECT * FROM users.csv WHERE city = 'MSK' AND age < 40 AND salary > 80000")))
