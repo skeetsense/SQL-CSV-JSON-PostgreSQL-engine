@@ -1,4 +1,4 @@
-import csv, re
+import csv, re, json
 # Лексер, парсер AND/OR, CSV-files
 
 
@@ -160,72 +160,144 @@ def check_condition(condition: dict, row: dict) -> bool:
     return False
 
 def execute(parced_query: dict) -> None:
+    table = parced_query['table']
 
-    with open(parced_query['table'], 'r') as file:
-        # открываем файл в режиме чтения, table = users.csv
-        reader = csv.DictReader(file)
-        # reader теперь объект DictReader
+    # определяем формат по расширению
+    # -- CSV --
+    if table.endswith('.csv'):
 
-        if parced_query['columns'] == ["*"]:
-            print(reader.fieldnames)
-            # * - значит вывод всех заголовков
-        else:
-            for col in parced_query['columns']:
-                print(col, end=' ')
-            print()
-            # или выводим все заголовки которые указаны в запросе
-            # дополнительный print чтобы строки не слипались после end = " "
+        with open(parced_query['table'], 'r') as file:
+            # открываем файл в режиме чтения, table = users.csv
+            reader = csv.DictReader(file)
+            # reader теперь объект DictReader
 
-        where = parced_query.get('where')
-        # where = parced_query['where']
+            if parced_query['columns'] == ["*"]:
+                print(reader.fieldnames)
+                # * - значит вывод всех заголовков
+            else:
+                for col in parced_query['columns']:
+                    print(col, end=' ')
+                print()
+                # или выводим все заголовки которые указаны в запросе
+                # дополнительный print чтобы строки не слипались после end = " "
 
-        if where:
-            # если условие есть
-            conditions = where.get('conditions')
-            # conditions = parced_query['where']['conditions']
-            logic = where.get('logic')
-            # logic = parced_query['where']['logic']
+            where = parced_query.get('where')
+            # where = parced_query['where']
 
-            for row in reader:
-                if logic is None:
-                    # одно условие
-                    match = check_condition(conditions[0], row)
-                elif logic == "AND":
-                    # все условия - TRUE
-                    match = True
-                    for i in conditions:
-                        if not check_condition(i, row):
-                            match = False
-                            break
-                elif logic == "OR":
-                    # хотя бы одно TRUE
-                    match = False
-                    for i in conditions:
-                        if check_condition(i, row):
-                            match = True
-                            break
+            if where:
+                # если условие есть
+                conditions = where.get('conditions')
+                # conditions = parced_query['where']['conditions']
+                logic = where.get('logic')
+                # logic = parced_query['where']['logic']
 
-                if match:
-                    # выводим строку по одной за итерацию
-                    if parced_query['columns'] == ["*"]:
+                for row in reader:
+                    if logic is None:
+                        # одно условие
+                        match = check_condition(conditions[0], row)
+                    elif logic == "AND":
+                        # все условия - TRUE
+                        match = True
+                        for i in conditions:
+                            if not check_condition(i, row):
+                                match = False
+                                break
+                    elif logic == "OR":
+                        # хотя бы одно TRUE
+                        match = False
+                        for i in conditions:
+                            if check_condition(i, row):
+                                match = True
+                                break
+
+                    if match:
+                        # выводим строку по одной за итерацию
+                        if parced_query['columns'] == ["*"]:
+                            print(row)
+                        else:
+                            for col in parced_query['columns']:
+                                print(row[col], end=' ')
+                                # row здесь dict, col название колонки, выходит row['age']
+                            print()
+                    
+            else:
+                # WHERE отсутствует
+                for row in reader:
+                    if parced_query['columns'] == ['*']:
                         print(row)
                     else:
                         for col in parced_query['columns']:
                             print(row[col], end=' ')
-                            # row здесь dict, col название колонки, выходит row['age']
                         print()
-                
-        else:
-            # WHERE отсутствует
-            for row in reader:
+    
+    # -- JSON --
+    elif table.endswith('.json'):
+        with open(table, 'r') as file:
+            data = json.load(file)
+            # [{}]
+
+            # все отличие json от csv здесь - заголовки
+            # ну и то, что json читается весь сразу, а не построчно
+            if len(data) > 0:
+                headers = list(data[0].keys())
                 if parced_query['columns'] == ['*']:
-                    print(row)
+                    print(headers)
                 else:
                     for col in parced_query['columns']:
-                        print(row[col], end=' ')
-                    print()   
-            
+                        print(col, end=" ")
+                    print()
 
+                where = parced_query.get('where')
+
+                if where:
+                    conditions = where.get('conditions')
+                    logic = where.get('logic')
+
+
+                    for row in data:
+                        # тут вместо reader - data
+                        if logic is None:
+                            match = check_condition(conditions[0], row)
+
+                        elif logic == "AND":
+                            match = True
+                            for i in conditions:
+                                if not check_condition(i, row):
+                                    match = False
+                                    break
+
+                        elif logic == "OR":
+                            match = False
+                            for i in conditions:
+                                if check_condition(i, row):
+                                    match = True
+                                    break
+
+                        if match:
+                            if parced_query['columns'] == ["*"]:
+                                print(row)
+                            else:
+                                for col in parced_query['columns']:
+                                    print(row[col], end=' ')
+                                print()
+                    
+                else:
+                    for row in data:
+                        # тут тоже data
+                        if parced_query['columns'] == ['*']:
+                            print(row)
+                        else:
+                            for col in parced_query['columns']:
+                                print(row[col], end=' ')
+                            print()
+            else:
+                print('Файл пуст')
+    
+    else:
+        print(f'Неподдерживаемый формат файла - {table}')
+
+
+# -- CSV --
 # age > 20
 execute(parse(tokenize("SELECT name, age FROM users.csv WHERE age > 20")))
 
@@ -243,3 +315,14 @@ execute(parse(tokenize("SELECT * FROM users.csv WHERE salary >= 75000")))
 
 # три условия через AND
 execute(parse(tokenize("SELECT * FROM users.csv WHERE city = 'MSK' AND age < 40 AND salary > 80000")))
+
+
+# -- JSON --
+# простое условие
+execute(parse(tokenize("SELECT name, age FROM users.json WHERE age > 20")))
+
+# AND
+execute(parse(tokenize("SELECT name, stack FROM users.json WHERE age > 20 AND city = 'SPB'")))
+
+# все колонки
+execute(parse(tokenize("SELECT * FROM users.json WHERE salary >= 75000")))
