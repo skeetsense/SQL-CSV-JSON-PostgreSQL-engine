@@ -122,8 +122,19 @@ def parse(tokens: list[str]) -> dict:
 
         data['where'] = where
         # переносим уже готовый dict с условиями и логикой в основной словарь
-    else:
-        return data
+
+    if 'LIMIT' in tokens:
+        limit_index = tokens.index('LIMIT')
+        if limit_index + 1 < len(tokens):
+            try:
+                data['limit'] = int(tokens[limit_index + 1])
+                # limit в data, т.к limit может быть и без WHERE
+            except ValueError:
+                print('Error - LIMIT должен быть int')
+                return None
+        
+        else:
+            print('Error - неверный запрос | отсутствует значение LIMIT')
     
     return data
 
@@ -184,6 +195,10 @@ def execute(parced_query: dict) -> None:
             where = parced_query.get('where')
             # where = parced_query['where']
 
+            limit = parced_query.get('limit')
+            output_count = 0
+            # если LIMIT нету в запросе = None | счетчик для limit
+            
             if where:
                 # если условие есть
                 conditions = where.get('conditions')
@@ -219,6 +234,9 @@ def execute(parced_query: dict) -> None:
                                 print(row[col], end=' ')
                                 # row здесь dict, col название колонки, выходит row['age']
                             print()
+                        output_count += 1
+                        if limit and output_count >= limit:
+                            break
                     
             else:
                 # WHERE отсутствует
@@ -229,6 +247,9 @@ def execute(parced_query: dict) -> None:
                         for col in parced_query['columns']:
                             print(row[col], end=' ')
                         print()
+                    output_count += 1
+                    if limit and output_count >= limit:
+                        break
     
     # -- JSON --
     elif table.endswith('.json'):
@@ -248,6 +269,9 @@ def execute(parced_query: dict) -> None:
                     print()
 
                 where = parced_query.get('where')
+                limit = parced_query.get('limit')
+                output_count = 0
+                # если LIMIT нету в запросе = None | счетчик для limit
 
                 if where:
                     conditions = where.get('conditions')
@@ -280,6 +304,9 @@ def execute(parced_query: dict) -> None:
                                 for col in parced_query['columns']:
                                     print(row[col], end=' ')
                                 print()
+                            output_count += 1
+                            if limit and output_count >= limit:
+                                break
                     
                 else:
                     for row in data:
@@ -290,6 +317,9 @@ def execute(parced_query: dict) -> None:
                             for col in parced_query['columns']:
                                 print(row[col], end=' ')
                             print()
+                        output_count += 1
+                        if limit and output_count >= limit:
+                            break
             else:
                 print('Файл пуст')
     
@@ -297,32 +327,13 @@ def execute(parced_query: dict) -> None:
         print(f'Неподдерживаемый формат файла - {table}')
 
 
-# -- CSV --
-# age > 20
-execute(parse(tokenize("SELECT name, age FROM users.csv WHERE age > 20")))
-
-# AND
-execute(parse(tokenize("SELECT name, stack, age FROM users.csv WHERE age > 20 AND stack = 'Python'")))
-
-# OR
-execute(parse(tokenize("SELECT name, stack, city FROM users.csv WHERE stack = 'Java' OR city = 'SPB'")))
-
-# без WHERE
-execute(parse(tokenize("SELECT name, salary FROM users.csv")))
-
-# все колонки с условием
-execute(parse(tokenize("SELECT * FROM users.csv WHERE salary >= 75000")))
-
-# три условия через AND
-execute(parse(tokenize("SELECT * FROM users.csv WHERE city = 'MSK' AND age < 40 AND salary > 80000")))
-
-
-# -- JSON --
-# простое условие
-execute(parse(tokenize("SELECT name, age FROM users.json WHERE age > 20")))
-
-# AND
-execute(parse(tokenize("SELECT name, stack FROM users.json WHERE age > 20 AND city = 'SPB'")))
-
 # все колонки
 execute(parse(tokenize("SELECT * FROM users.json WHERE salary >= 75000")))
+
+# CSV + LIMIT
+execute(parse(tokenize("SELECT * FROM users.csv LIMIT 3")))
+execute(parse(tokenize("SELECT name, age FROM users.csv WHERE age > 20 LIMIT 2")))
+
+# JSON + LIMIT
+execute(parse(tokenize("SELECT * FROM users.json LIMIT 2")))
+execute(parse(tokenize("SELECT name, city FROM users.json WHERE age > 20 LIMIT 1")))
