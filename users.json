@@ -3,5 +3,6 @@
     {"name": "Vlad", "age": 18, "stack": "Python", "salary": 60000, "city": "SPB"},
     {"name": "Diana", "age": 17, "stack": "Rust", "salary": 75000, "city": "NY"},
     {"name": "Mike", "age": 30, "stack": "Java", "salary": 90000, "city": "MSK"},
-    {"name": "Anna", "age": 22, "stack": "Python", "salary": 65000, "city": "SPB"}
+    {"name": "Anna", "age": 22, "stack": "Python", "salary": 65000, "city": "SPB"},
+    {"name": "Tom", "age": 35, "stack": "Go", "salary": 120000, "city": "MSK"}
 ]

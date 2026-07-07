@@ -1,0 +1,49 @@
+# SQL-CSV-JSON Engine
+
+Собственный SQL-подобный движок запросов к CSV и JSON файлам на Python.
+
+## Возможности
+
+- Поддержка SQL-подобного синтаксиса: `SELECT`, `FROM`, `WHERE`
+- Логические операторы: `AND`, `OR`
+- Операторы сравнения: `=`, `!=`, `>`, `<`, `>=`, `<=`
+- Работа с CSV и JSON файлами
+- Автоматическое приведение типов (числа/строки)
+- Обработка ошибок в запросах
+
+## Примеры использования
+
+```python
+# Простое условие
+execute(parse(tokenize("SELECT name, age FROM users.csv WHERE age > 20")))
+
+# AND
+execute(parse(tokenize("SELECT name, stack FROM users.json WHERE age > 20 AND city = 'SPB'")))
+
+# OR
+execute(parse(tokenize("SELECT name, stack, city FROM users.csv WHERE stack = 'Java' OR city = 'SPB'")))
+
+# Все колонки
+execute(parse(tokenize("SELECT * FROM users.csv WHERE salary >= 75000")))
+
+```
+
+## Структура проекта
+
+- tokenize() - лексер, разбивает строку SQL-строку на токены
+- parse() - парсер, строит структуру запроса
+- execute() - исполнитель, читает данные из CSV/JSON файла и выполняет запрос
+- check_condition() - проверка одного условия
+- to_number() - приводит строки к числу
+
+## Запуск
+```python
+
+python3 SQLEgine.py
+
+```
+
+## Автор
+
+- Разработано в качестве учебного проекта для понимания работы парсеров и движков запросов
+
