@@ -10,6 +10,8 @@
 - Работа с CSV и JSON файлами
 - Автоматическое приведение типов (числа/строки)
 - Обработка ошибок в запросах
+- Сортировка: `ORDER BY column ASC/DESC`
+- Ограничение вывода: `LIMIT N`
 
 ## Примеры использования
 
@@ -25,6 +27,12 @@ execute(parse(tokenize("SELECT name, stack, city FROM users.csv WHERE stack = 'J
 
 # Все колонки
 execute(parse(tokenize("SELECT * FROM users.csv WHERE salary >= 75000")))
+
+# Сортировка
+execute(parse(tokenize("SELECT name, age FROM users.csv ORDER BY age DESC")))
+
+# Лимит
+execute(parse(tokenize("SELECT * FROM users.csv LIMIT 3")))
 
 ```
 
