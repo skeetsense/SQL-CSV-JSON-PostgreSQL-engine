@@ -123,7 +123,7 @@ def parse(tokens: list[str]) -> dict:
         data['where'] = where
         # переносим уже готовый dict с условиями и логикой в основной словарь
 
-    if 'LIMIT' in tokens:
+    try:
         limit_index = tokens.index('LIMIT')
         if limit_index + 1 < len(tokens):
             try:
@@ -132,9 +132,43 @@ def parse(tokens: list[str]) -> dict:
             except ValueError:
                 print('Error - LIMIT должен быть int')
                 return None
-        
         else:
             print('Error - неверный запрос | отсутствует значение LIMIT')
+    except:
+        pass
+    
+    # проверка на ORDER BY ... ASC/DESC
+    if "ORDER" in tokens and "BY" in tokens:
+        order_index = tokens.index("ORDER")
+        if order_index + 2 < len(tokens):
+
+            # пример: ORDER BY column (ASC тут по умолчанию) 
+            # для наглядного примера чтобы не запутатся по индексам:
+            # order 0 by 1 column 2 asc 3 (len=4) 2 < 4
+            # если будет только order by -> order_index = 2, и будет ошибка
+
+            by_index = tokens.index("BY")
+            if by_index + 1 < len(tokens):
+
+                data['order_by'] = tokens[by_index + 1]
+                # сортировка по колонке
+                # 'order_by' будет содержать ее имя
+                # ASC OR DESC
+                if by_index + 2 < len(tokens) and tokens[by_index + 2] in ['ASC', 'DESC']:
+                    data['order_direction'] = tokens[by_index + 2]
+                    # ORDER BY age ASC | by + 2 = asc/desc
+                    # где 'order_direction' будет типом сортировки asc/desc
+                else:
+                    # по умолчанию если явно не указано в запросе
+                    data['order_direction'] = 'ASC'
+            
+            else:
+                print("Не верный запрос | ORDER BY !!name!! (ASC/DESC)")
+        
+        else:
+            print("Error - неверный ORDER BY")
+        
+
     
     return data
 
@@ -194,10 +228,8 @@ def execute(parced_query: dict) -> None:
 
             where = parced_query.get('where')
             # where = parced_query['where']
-
-            limit = parced_query.get('limit')
-            output_count = 0
-            # если LIMIT нету в запросе = None | счетчик для limit
+            matched_rows = []
+            # для сортировки строк с последующим выводом
             
             if where:
                 # если условие есть
@@ -205,6 +237,7 @@ def execute(parced_query: dict) -> None:
                 # conditions = parced_query['where']['conditions']
                 logic = where.get('logic')
                 # logic = parced_query['where']['logic']
+                
 
                 for row in reader:
                     if logic is None:
@@ -226,30 +259,66 @@ def execute(parced_query: dict) -> None:
                                 break
 
                     if match:
-                        # выводим строку по одной за итерацию
-                        if parced_query['columns'] == ["*"]:
-                            print(row)
-                        else:
-                            for col in parced_query['columns']:
-                                print(row[col], end=' ')
-                                # row здесь dict, col название колонки, выходит row['age']
-                            print()
-                        output_count += 1
-                        if limit and output_count >= limit:
-                            break
-                    
-            else:
-                # WHERE отсутствует
-                for row in reader:
+                        # вместо вывода строк сразу, будем собирать их в один list
+                        matched_rows.append(row)
+                
+                # дальше сортируем
+                order_by = parced_query.get('order_by')
+                # если сортировки в запросе нету - None, и она не выполнится
+                if order_by:
+                    reverse = parced_query.get('order_direction') == 'DESC'
+                    # ASC или DESC, == 'DESC' дает True -> значит DESC, в противном случае ASC
+                    # reverse = True - по убыванию  |  reverse = False - по возрастанию
+
+                    matched_rows.sort(
+                        key=lambda r: to_number(r.get(order_by, '')),
+                        # для каждого элемента r возвращает значение по которому сортируем
+                        # ну и превращаем строку в число если это возможно
+                        reverse = reverse
+                        # тип сортировки ASC/DESC
+                    )
+                    # sort - сортирует список по признаку внутри ()
+
+
+                # ну и вывод с LIMIT
+                limit = parced_query.get('limit')
+                # нету -> LIMIT = None
+                for i, row in enumerate(matched_rows):
+                    if limit and i >= limit:
+                        break
                     if parced_query['columns'] == ['*']:
                         print(row)
                     else:
                         for col in parced_query['columns']:
                             print(row[col], end=' ')
                         print()
-                    output_count += 1
-                    if limit and output_count >= limit:
+
+            else:
+                # если WHERE отсутствует
+                for row in reader:
+                    matched_rows.append(row)
+                # собираем все строки(без проверки, where нет)
+
+                order_by = parced_query.get('order_by')
+                if order_by:
+                    reverse = parced_query.get('order_direction') == 'DESC'
+                    matched_rows.sort(
+                        key=lambda r: to_number(r.get(order_by, '')),
+                        reverse = reverse
+                    )
+
+
+                limit = parced_query.get('limit')
+                for i, row in enumerate(matched_rows):
+                    if limit and i >= limit:
                         break
+                    if parced_query['columns'] == ['*']:
+                        print(row)
+                    else:
+                        for col in parced_query['columns']:
+                            print(row[col], end=' ')
+                        print()
+
     
     # -- JSON --
     elif table.endswith('.json'):
@@ -269,8 +338,7 @@ def execute(parced_query: dict) -> None:
                     print()
 
                 where = parced_query.get('where')
-                limit = parced_query.get('limit')
-                output_count = 0
+                matched_rows = []
                 # если LIMIT нету в запросе = None | счетчик для limit
 
                 if where:
@@ -298,28 +366,50 @@ def execute(parced_query: dict) -> None:
                                     break
 
                         if match:
-                            if parced_query['columns'] == ["*"]:
-                                print(row)
-                            else:
-                                for col in parced_query['columns']:
-                                    print(row[col], end=' ')
-                                print()
-                            output_count += 1
-                            if limit and output_count >= limit:
-                                break
-                    
-                else:
-                    for row in data:
-                        # тут тоже data
+                            matched_rows.append(row)
+                
+                    order_by = parced_query.get('order_by')
+                    if order_by:
+                        reverse = parced_query.get('order_direction') == 'DESC'
+                        matched_rows.sort(
+                            key=lambda r: to_number(r.get(order_by, '')),
+                            reverse = reverse
+                        )
+
+                    limit = parced_query.get('limit')
+                    for i, row in enumerate(matched_rows):
+                        if limit and i >= limit:
+                            break
                         if parced_query['columns'] == ['*']:
                             print(row)
                         else:
                             for col in parced_query['columns']:
                                 print(row[col], end=' ')
                             print()
-                        output_count += 1
-                        if limit and output_count >= limit:
+
+                else:
+                    for row in data:
+                        matched_rows.append(row)
+
+                    order_by = parced_query.get('order_by')
+                    if order_by:
+                        reverse = parced_query.get('order_direction') == 'DESC'
+                        matched_rows.sort(
+                            key=lambda r: to_number(r.get(order_by, '')),
+                            reverse = reverse
+                        )
+
+
+                    limit = parced_query.get('limit')
+                    for i, row in enumerate(matched_rows):
+                        if limit and i >= limit:
                             break
+                        if parced_query['columns'] == ['*']:
+                            print(row)
+                        else:
+                            for col in parced_query['columns']:
+                                print(row[col], end=' ')
+                            print()
             else:
                 print('Файл пуст')
     
@@ -327,13 +417,20 @@ def execute(parced_query: dict) -> None:
         print(f'Неподдерживаемый формат файла - {table}')
 
 
-# все колонки
-execute(parse(tokenize("SELECT * FROM users.json WHERE salary >= 75000")))
+# ORDER BY ASC (по умолчанию)
+execute(parse(tokenize("SELECT name, age FROM users.csv ORDER BY age")))
 
-# CSV + LIMIT
-execute(parse(tokenize("SELECT * FROM users.csv LIMIT 3")))
-execute(parse(tokenize("SELECT name, age FROM users.csv WHERE age > 20 LIMIT 2")))
+# ORDER BY DESC
+execute(parse(tokenize("SELECT name, age FROM users.csv ORDER BY age DESC")))
 
-# JSON + LIMIT
-execute(parse(tokenize("SELECT * FROM users.json LIMIT 2")))
-execute(parse(tokenize("SELECT name, city FROM users.json WHERE age > 20 LIMIT 1")))
+# ORDER BY + WHERE
+execute(parse(tokenize("SELECT name, salary FROM users.csv WHERE age > 20 ORDER BY salary DESC")))
+
+# ORDER BY + LIMIT
+execute(parse(tokenize("SELECT name, age FROM users.csv ORDER BY age DESC LIMIT 3")))
+
+# ORDER BY для JSON
+execute(parse(tokenize("SELECT name, age FROM users.json ORDER BY age")))
+
+# ORDER BY + WHERE + LIMIT
+execute(parse(tokenize("SELECT name, age FROM users.csv WHERE age > 20 ORDER BY age ASC LIMIT 2")))
