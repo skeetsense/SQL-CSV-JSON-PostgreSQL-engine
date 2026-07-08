@@ -29,8 +29,7 @@ def parse(tokens: list[str]) -> dict:
 
     if tokens[0] != 'SELECT':
         # если запрос начат неправильно, не с ключевого слова
-        print('Error - can\'t found "SELECT"')
-        return None
+        return {"error": "SELECT не найден"}
     
     data['command'] = 'SELECT'
     # в ином случае command = select
@@ -52,8 +51,7 @@ def parse(tokens: list[str]) -> dict:
     try:
         data['table'] = tokens[tokens.index('FROM')+1]
     except IndexError:
-        print('Error - отсутствует название файла')
-        return None
+        return {"error": "Отсутствует название файла"}
     # берем название файла, оно в любом случае будет после FROM
 
 
@@ -64,8 +62,7 @@ def parse(tokens: list[str]) -> dict:
         # получаем список после where
 
         if len(rest) < 3:
-            print('Неверный запрос | Отсутствует column/operator/value')
-            return None
+            return {"error": "Отсутствует column/operator/value"}
             # если условие есть, меньше чем 3 элемента в rest быть НЕ МОЖЕТ
         
         # ищем AND или OR
@@ -104,8 +101,7 @@ def parse(tokens: list[str]) -> dict:
                     'value': current[2].strip("'")
                 })
             else:
-                print('Условие построенно неправильно')
-                return None
+                return {"error": "Условие построено неправильно"}
             # обрабатывает конец запроса, когда впереди OR или AND нету
             where = {'logic': logic, 'conditions': conditions}
 
@@ -130,10 +126,9 @@ def parse(tokens: list[str]) -> dict:
                 data['limit'] = int(tokens[limit_index + 1])
                 # limit в data, т.к limit может быть и без WHERE
             except ValueError:
-                print('Error - LIMIT должен быть int')
-                return None
+                return {"error": "LIMIT должен быть числом"}
         else:
-            print('Error - неверный запрос | отсутствует значение LIMIT')
+            return {"error": "Отсутствует значение LIMIT"}
     except:
         pass
     
@@ -163,10 +158,10 @@ def parse(tokens: list[str]) -> dict:
                     data['order_direction'] = 'ASC'
             
             else:
-                print("Не верный запрос | ORDER BY !!name!! (ASC/DESC)")
+                return {"error": "Неверный ORDER BY (ORDER BY column (ASC/DESC))"}
         
         else:
-            print("Error - неверный ORDER BY")
+            return {"error": "Неверный ORDER BY"}
         
 
     
@@ -207,6 +202,9 @@ def check_condition(condition: dict, row: dict) -> bool:
 def execute(parced_query: dict) -> None:
     table = parced_query['table']
 
+    result = []
+    # для return _результат
+
     # определяем формат по расширению
     # -- CSV --
     if table.endswith('.csv'):
@@ -216,15 +214,15 @@ def execute(parced_query: dict) -> None:
             reader = csv.DictReader(file)
             # reader теперь объект DictReader
 
-            if parced_query['columns'] == ["*"]:
-                print(reader.fieldnames)
-                # * - значит вывод всех заголовков
-            else:
-                for col in parced_query['columns']:
-                    print(col, end=' ')
-                print()
-                # или выводим все заголовки которые указаны в запросе
-                # дополнительный print чтобы строки не слипались после end = " "
+            # if parced_query['columns'] == ["*"]:
+            #     print(reader.fieldnames)
+            #     # * - значит вывод всех заголовков
+            # else:
+            #     for col in parced_query['columns']:
+            #         print(col, end=' ')
+            #     print()
+            #     # или выводим все заголовки которые указаны в запросе
+            #     # дополнительный print чтобы строки не слипались после end = " "
 
             where = parced_query.get('where')
             # where = parced_query['where']
@@ -287,11 +285,15 @@ def execute(parced_query: dict) -> None:
                     if limit and i >= limit:
                         break
                     if parced_query['columns'] == ['*']:
-                        print(row)
+                        result.append(dict(row))
+                        # собираем словарь и добавляем подходящие строки
                     else:
+                        row_data = {}
                         for col in parced_query['columns']:
-                            print(row[col], end=' ')
-                        print()
+                            row_data[col] = row[col]
+                            # проходимся по указаным в запросе колонкам и добавляем их в row_data
+                        result.append(row_data)
+                        # после конца цикла добавляем в конечный list результат
 
             else:
                 # если WHERE отсутствует
@@ -313,11 +315,11 @@ def execute(parced_query: dict) -> None:
                     if limit and i >= limit:
                         break
                     if parced_query['columns'] == ['*']:
-                        print(row)
+                        result.append(dict(row))
                     else:
                         for col in parced_query['columns']:
-                            print(row[col], end=' ')
-                        print()
+                            row_data[col] = row[col]
+                        result.append(row_data)
 
     
     # -- JSON --
@@ -329,13 +331,14 @@ def execute(parced_query: dict) -> None:
             # все отличие json от csv здесь - заголовки
             # ну и то, что json читается весь сразу, а не построчно
             if len(data) > 0:
-                headers = list(data[0].keys())
-                if parced_query['columns'] == ['*']:
-                    print(headers)
-                else:
-                    for col in parced_query['columns']:
-                        print(col, end=" ")
-                    print()
+
+                # headers = list(data[0].keys())
+                # if parced_query['columns'] == ['*']:
+                #     print(headers)
+                # else:
+                #     for col in parced_query['columns']:
+                #         print(col, end=" ")
+                #     print()
 
                 where = parced_query.get('where')
                 matched_rows = []
@@ -381,11 +384,11 @@ def execute(parced_query: dict) -> None:
                         if limit and i >= limit:
                             break
                         if parced_query['columns'] == ['*']:
-                            print(row)
+                            result.append(dict(row))
                         else:
                             for col in parced_query['columns']:
-                                print(row[col], end=' ')
-                            print()
+                                row_data[col] = row[col]
+                            result.append(row_data)
 
                 else:
                     for row in data:
@@ -405,32 +408,20 @@ def execute(parced_query: dict) -> None:
                         if limit and i >= limit:
                             break
                         if parced_query['columns'] == ['*']:
-                            print(row)
+                            result.append(dict(row))
                         else:
                             for col in parced_query['columns']:
-                                print(row[col], end=' ')
-                            print()
+                                row_data[col] = row[col]
+                            result.append(row_data)
             else:
-                print('Файл пуст')
+                return {"error": "Файл пуст"}
     
     else:
-        print(f'Неподдерживаемый формат файла - {table}')
+        return {"error": f"Неподдерживаемый формат файла - {table}"}
+    
+    return result
 
 
-# ORDER BY ASC (по умолчанию)
-execute(parse(tokenize("SELECT name, age FROM users.csv ORDER BY age")))
-
-# ORDER BY DESC
-execute(parse(tokenize("SELECT name, age FROM users.csv ORDER BY age DESC")))
-
-# ORDER BY + WHERE
-execute(parse(tokenize("SELECT name, salary FROM users.csv WHERE age > 20 ORDER BY salary DESC")))
-
-# ORDER BY + LIMIT
-execute(parse(tokenize("SELECT name, age FROM users.csv ORDER BY age DESC LIMIT 3")))
-
-# ORDER BY для JSON
-execute(parse(tokenize("SELECT name, age FROM users.json ORDER BY age")))
-
-# ORDER BY + WHERE + LIMIT
-execute(parse(tokenize("SELECT name, age FROM users.csv WHERE age > 20 ORDER BY age ASC LIMIT 2")))
+# test 1
+data = execute(parse(tokenize("SELECT name, age FROM users.csv WHERE age > 20")))
+print(data)
