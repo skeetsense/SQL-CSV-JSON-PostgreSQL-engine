@@ -43,6 +43,7 @@ execute(parse(tokenize("SELECT * FROM users.csv LIMIT 3")))
 - execute() - исполнитель, читает данные из CSV/JSON файла и выполняет запрос
 - check_condition() - проверка одного условия
 - to_number() - приводит строки к числу
+- api.py - FastAPI - обертка для движка
 
 ## Запуск
 ```python
@@ -50,6 +51,35 @@ execute(parse(tokenize("SELECT * FROM users.csv LIMIT 3")))
 python3 SQLEgine.py
 
 ```
+
+## API
+
+Движок можно запустить как веб-сервис с помощью FastAPI
+
+## Установка и запуск
+```bash
+pip install fastapi uvicorn
+uvicorn api:app --reload
+```
+Сервер запустится на - http://127.0.0.1:8000
+
+## Эндпоинты
+
+GET / - статус сервера
+GET /query?q=SELECT ... - выполнить SQL-запрос и получить JSON 
+
+Пример запроса:
+GET /query?q=SELECT name, age FROM users.csv WHERE age > 20
+
+Пример ответа:
+{
+  "query": "SELECT name, age FROM users.csv WHERE age > 20",
+  "count": 4,
+  "data": [
+    {"name": "John", "age": "26"},
+    {"name": "Mike", "age": "30"}
+  ]
+}
 
 ## Автор
 
