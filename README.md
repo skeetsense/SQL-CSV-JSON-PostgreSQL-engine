@@ -81,6 +81,12 @@ GET /query?q=SELECT name, age FROM users.csv WHERE age > 20
   ]
 }
 
+## Docker
+```bash
+docker build -t sql-engine
+docker run -p 8000:8000 sql-engine
+```
+
 ## Автор
 
 - Разработано в качестве учебного проекта для понимания работы парсеров и движков запросов
