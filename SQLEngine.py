@@ -3,12 +3,12 @@ import csv, re, json
 
 
 def tokenize(query: str) -> list[str]:
-    token_pattern = r'(>=|<=|!=|=|>|<|,|;|\'.*?\'|\*|[\w.]+)'
+    token_pattern = r'(>=|<=|!=|=|>|<|,|;|\'.*?\'|\*|\(|\)|[\w.]+)'
     # регулярка, убирает лишние символы из запроса и разбивает на список
     tokens = re.findall(token_pattern, query)
     # преобразуем запрос с помощью регулярки
 
-    keywords = {'SELECT', 'FROM', 'WHERE', 'AND', 'OR'}
+    keywords = {'SELECT', 'FROM', 'WHERE', 'AND', 'OR', 'LIMIT', 'ORDER', 'BY', 'GROUP'}
     # ключевые слова для запросов
     tokens = [t.upper() if t.upper() in keywords else t for t in tokens]
     # приводит все ключевые слова в верхний регистр
@@ -26,6 +26,9 @@ def parse(tokens: list[str]) -> dict:
 
     }
     # дополнительный словарь для структуры условия(-ий)
+    # доп словарь под group by
+    # function - агрегат(функция)
+    # column - имя колонки
 
     if tokens[0] != 'SELECT':
         # если запрос начат неправильно, не с ключевого слова
@@ -36,15 +39,31 @@ def parse(tokens: list[str]) -> dict:
     columns = []
     # список для столбцов
 
-    for i in tokens[1:]:
-        # пропускаем SELECT из цикла
-        if i != 'FROM':
-            # цикл будет работать пока не встретит FROM
-            if i == ',': continue
-            # пропускаем ','
-            columns.append(i)
-        else:
+    ignore = -1
+    for idx, i in enumerate(tokens[1:], start=1):
+
+        if idx <= ignore:continue
+
+        if i in (','): continue
+
+        if i in ('MIN', 'MAX', 'AVG', 'COUNT', 'SUM'):
+            if idx + 3 < len(tokens) and tokens[idx+1] == '(' and tokens[idx+3] == ')':
+                aggregate = {
+                    "function": i,
+                    "column": tokens[idx + 2]
+                }
+                ignore = idx + 3
+            else:
+                return {"error": "GROUP BY построен неправильно"}
+            
+        elif i == "FROM":
             break
+
+        else:
+            columns.append(i)
+    
+    if aggregate:
+        data['aggregate'] = aggregate
 
     data['columns'] = columns
     # присваиваем ключу значение списка из пред. цикла
@@ -133,7 +152,7 @@ def parse(tokens: list[str]) -> dict:
         pass
     
     # проверка на ORDER BY ... ASC/DESC
-    if "ORDER" in tokens and "BY" in tokens:
+    if "ORDER" in tokens and tokens[tokens.index('ORDER') + 1] == 'BY':
         order_index = tokens.index("ORDER")
         if order_index + 2 < len(tokens):
 
@@ -156,14 +175,24 @@ def parse(tokens: list[str]) -> dict:
                 else:
                     # по умолчанию если явно не указано в запросе
                     data['order_direction'] = 'ASC'
-            
+
             else:
                 return {"error": "Неверный ORDER BY (ORDER BY column (ASC/DESC))"}
-        
+            
         else:
             return {"error": "Неверный ORDER BY"}
-        
 
+
+
+    if "GROUP" in tokens and tokens[tokens.index('GROUP') + 1] == 'BY':
+        group_index = tokens.index("GROUP")
+        if tokens[group_index + 1] == "BY":
+            try:
+                data['group_by'] = tokens[group_index + 2]
+            except IndexError:
+                return {"error": "IndexError  |  group by построен неправильно"}
+        else:
+            {"error": "GROUP !!BY!!"}
     
     return data
 
@@ -228,6 +257,7 @@ def execute(parced_query: dict) -> None:
             # where = parced_query['where']
             matched_rows = []
             # для сортировки строк с последующим выводом
+            grouped = False
             
             if where:
                 # если условие есть
@@ -260,6 +290,57 @@ def execute(parced_query: dict) -> None:
                         # вместо вывода строк сразу, будем собирать их в один list
                         matched_rows.append(row)
                 
+                # если есть group by
+                if parced_query.get('group_by'):
+                    groups = {}
+                    # пустой словарь для групп
+                    for row in matched_rows:
+                        # напомню - matched_rows список словарей | каждый словарь - одна строка
+                        key = row[parced_query['group_by']]
+                        # берем значение колонки по которой будем группировать
+                        if key not in groups:
+                            groups[key] = []
+                            # если такой ключ впервые встречается - создаем пустой список для него 
+                        groups[key].append(row)
+                        # текущ. строку добавляем в список своей группы
+
+                    grouped_result = []
+                    # пустой список для результатов группировки
+                    agg = parced_query['aggregate']
+                    # agg = {'function': 'COUNT', 'column': 'name'}
+                    func_name = agg['function']
+                    # func_name = 'COUNT'
+                    col_name = agg['column']
+                    # col_name = 'name'
+
+                    for key, rows in groups.items():
+                        # проходим по каждой группе, где: key - значение колонки группировки rows - список строк всей этой группы
+                        if func_name == "COUNT":
+                            value = len(rows)
+                        elif func_name == 'SUM':
+                            value = sum(to_number(r[col_name]) for r in rows)
+                        # если сумма - суммируем значения колонки col_name по всем строкам группы
+                        # to_number - в число
+                        # sum() - складывает их, и так все остальные агрегатные функции
+                        elif func_name == 'AVG':
+                            value = sum(to_number(r[col_name]) for r in rows) / len(rows)
+                        elif func_name == 'MAX':
+                            value = max(to_number(r[col_name]) for r in rows)
+                        elif func_name == 'MIN':
+                            value = min(to_number(r[col_name]) for r in rows)
+                    
+                        new_row = {parced_query['group_by']: key, f"{func_name}_{col_name}":value}
+                        # создаем новый словарь - одну строку результата
+                        # {'stack': 'Java', 'COUNT_name': 3}
+                        grouped_result.append(new_row)
+                        # добавляем строку в итоговый список
+
+                    matched_rows = grouped_result
+                    # заменяем исходный список на сгруппированный результат 
+                    grouped = True
+                    # флаг для определения есть group by или нет
+
+
                 # дальше сортируем
                 order_by = parced_query.get('order_by')
                 # если сортировки в запросе нету - None, и она не выполнится
@@ -274,32 +355,74 @@ def execute(parced_query: dict) -> None:
                         # ну и превращаем строку в число если это возможно
                         reverse = reverse
                         # тип сортировки ASC/DESC
-                    )
+                        )
                     # sort - сортирует список по признаку внутри ()
 
 
-                # ну и вывод с LIMIT
                 limit = parced_query.get('limit')
                 # нету -> LIMIT = None
                 for i, row in enumerate(matched_rows):
                     if limit and i >= limit:
                         break
-                    if parced_query['columns'] == ['*']:
-                        result.append(dict(row))
-                        # собираем словарь и добавляем подходящие строки
+
+                    if grouped:
+                        # GROUP BY: выводим все поля из сгруппированной строки
+                        if parced_query['columns'] == ["*"]:
+                            result.append(dict(row))
+                        else:
+                            # берём все ключи из row
+                            result.append(dict(row))
+
                     else:
-                        row_data = {}
-                        for col in parced_query['columns']:
-                            row_data[col] = row[col]
-                            # проходимся по указаным в запросе колонкам и добавляем их в row_data
-                        result.append(row_data)
-                        # после конца цикла добавляем в конечный list результат
+                        # и если group by нету
+                        if parced_query['columns'] == ['*']:
+                            result.append(dict(row))
+                            # собираем словарь и добавляем подходящие строки
+                        else:
+                            row_data = {}
+                            for col in parced_query['columns']:
+                                row_data[col] = row[col]
+                                # проходимся по указаным в запросе колонкам и добавляем их в row_data
+                            result.append(row_data)
+                            # после конца цикла добавляем в конечный list результат
 
             else:
+
                 # если WHERE отсутствует
                 for row in reader:
                     matched_rows.append(row)
                 # собираем все строки(без проверки, where нет)
+
+                if parced_query.get('group_by'):
+                    groups = {}
+                    for row in matched_rows:
+                        key = row[parced_query['group_by']]
+                        if key not in groups:
+                            groups[key] = []
+                        groups[key].append(row)
+
+                    grouped_result = []
+                    agg = parced_query['aggregate']
+                    func_name = agg['function']
+                    col_name = agg['column']
+
+                    for key, rows in groups.items():
+                        if func_name == "COUNT":
+                            value = len(rows)
+                        elif func_name == 'SUM':
+                            value = sum(to_number(r[col_name]) for r in rows)
+                        elif func_name == 'AVG':
+                            value = sum(to_number(r[col_name]) for r in rows) / len(rows)
+                        elif func_name == 'MAX':
+                            value = max(to_number(r[col_name]) for r in rows)
+                        elif func_name == 'MIN':
+                            value = min(to_number(r[col_name]) for r in rows)
+                    
+                        new_row = {parced_query['group_by']: key, f"{func_name}_{col_name}":value}
+                        grouped_result.append(new_row)
+
+                    matched_rows = grouped_result
+                    grouped = True
 
                 order_by = parced_query.get('order_by')
                 if order_by:
@@ -314,12 +437,23 @@ def execute(parced_query: dict) -> None:
                 for i, row in enumerate(matched_rows):
                     if limit and i >= limit:
                         break
-                    if parced_query['columns'] == ['*']:
-                        result.append(dict(row))
+
+                    if grouped:
+                        # GROUP BY: выводим все поля из сгруппированной строки
+                        if parced_query['columns'] == ["*"]:
+                            result.append(dict(row))
+                        else:
+                            # берём все ключи из row
+                            result.append(dict(row))
+
                     else:
-                        for col in parced_query['columns']:
-                            row_data[col] = row[col]
-                        result.append(row_data)
+                        if parced_query['columns'] == ['*']:
+                            result.append(dict(row))
+                        else:
+                            row_data = {}
+                            for col in parced_query['columns']:
+                                row_data[col] = row[col]
+                            result.append(row_data)
 
     
     # -- JSON --
@@ -343,6 +477,7 @@ def execute(parced_query: dict) -> None:
                 where = parced_query.get('where')
                 matched_rows = []
                 # если LIMIT нету в запросе = None | счетчик для limit
+                grouped = False
 
                 if where:
                     conditions = where.get('conditions')
@@ -371,6 +506,37 @@ def execute(parced_query: dict) -> None:
                         if match:
                             matched_rows.append(row)
                 
+                    if parced_query.get('group_by'):
+                        groups = {}
+                        for row in matched_rows:
+                            key = row[parced_query['group_by']]
+                            if key not in groups:
+                                groups[key] = []
+                            groups[key].append(row)
+
+                        grouped_result = []
+                        agg = parced_query['aggregate']
+                        func_name = agg['function']
+                        col_name = agg['column']
+
+                        for key, rows in groups.items():
+                            if func_name == "COUNT":
+                                value = len(rows)
+                            elif func_name == 'SUM':
+                                value = sum(to_number(r[col_name]) for r in rows)
+                            elif func_name == 'AVG':
+                                value = sum(to_number(r[col_name]) for r in rows) / len(rows)
+                            elif func_name == 'MAX':
+                                value = max(to_number(r[col_name]) for r in rows)
+                            elif func_name == 'MIN':
+                                value = min(to_number(r[col_name]) for r in rows)
+                        
+                            new_row = {parced_query['group_by']: key, f"{func_name}_{col_name}":value}
+                            grouped_result.append(new_row)
+
+                        matched_rows = grouped_result
+                        grouped = True
+
                     order_by = parced_query.get('order_by')
                     if order_by:
                         reverse = parced_query.get('order_direction') == 'DESC'
@@ -383,17 +549,57 @@ def execute(parced_query: dict) -> None:
                     for i, row in enumerate(matched_rows):
                         if limit and i >= limit:
                             break
-                        if parced_query['columns'] == ['*']:
-                            result.append(dict(row))
+
+                        if grouped:
+                            if parced_query['columns'] == ["*"]:
+                                result.append(dict(row))
+                            else:
+                                result.append(dict(row))
+
                         else:
-                            for col in parced_query['columns']:
-                                row_data[col] = row[col]
-                            result.append(row_data)
+                            if parced_query['columns'] == ['*']:
+                                result.append(dict(row))
+                            else:
+                                row_data = {}
+                                for col in parced_query['columns']:
+                                    row_data[col] = row[col]
+                                result.append(row_data)
 
                 else:
                     for row in data:
                         matched_rows.append(row)
 
+                    if parced_query.get('group_by'):
+                        groups = {}
+                        for row in matched_rows:
+                            key = row[parced_query['group_by']]
+                            if key not in groups:
+                                groups[key] = []
+                            groups[key].append(row)
+
+                        grouped_result = []
+                        agg = parced_query['aggregate']
+                        func_name = agg['function']
+                        col_name = agg['column']
+
+                        for key, rows in groups.items():
+                            if func_name == "COUNT":
+                                value = len(rows)
+                            elif func_name == 'SUM':
+                                value = sum(to_number(r[col_name]) for r in rows)
+                            elif func_name == 'AVG':
+                                value = sum(to_number(r[col_name]) for r in rows) / len(rows)
+                            elif func_name == 'MAX':
+                                value = max(to_number(r[col_name]) for r in rows)
+                            elif func_name == 'MIN':
+                                value = min(to_number(r[col_name]) for r in rows)
+                        
+                            new_row = {parced_query['group_by']: key, f"{func_name}_{col_name}":value}
+                            grouped_result.append(new_row)
+
+                        matched_rows = grouped_result
+                        grouped = True
+
                     order_by = parced_query.get('order_by')
                     if order_by:
                         reverse = parced_query.get('order_direction') == 'DESC'
@@ -407,12 +613,21 @@ def execute(parced_query: dict) -> None:
                     for i, row in enumerate(matched_rows):
                         if limit and i >= limit:
                             break
-                        if parced_query['columns'] == ['*']:
-                            result.append(dict(row))
+
+                        if grouped:
+                            if parced_query['columns'] == ["*"]:
+                                result.append(dict(row))
+                            else:
+                                result.append(dict(row))
+
                         else:
-                            for col in parced_query['columns']:
-                                row_data[col] = row[col]
-                            result.append(row_data)
+                            if parced_query['columns'] == ['*']:
+                                result.append(dict(row))
+                            else:
+                                row_data = {}
+                                for col in parced_query['columns']:
+                                    row_data[col] = row[col]
+                                result.append(row_data)
             else:
                 return {"error": "Файл пуст"}
     
@@ -422,6 +637,11 @@ def execute(parced_query: dict) -> None:
     return result
 
 
-# test 1
-data = execute(parse(tokenize("SELECT name, age FROM users.csv WHERE age > 20")))
-print(data)
+# Тест 1: COUNT с GROUP BY и ORDER BY
+print(execute(parse(tokenize("SELECT stack, COUNT(name) FROM users.csv GROUP BY stack ORDER BY stack ASC"))))
+
+# Тест 2: AVG с GROUP BY и LIMIT
+print(execute(parse(tokenize("SELECT city, AVG(salary) FROM users.csv GROUP BY city ORDER BY city LIMIT 2"))))
+
+# Тест 3: MAX с GROUP BY и WHERE
+print(execute(parse(tokenize("SELECT stack, MAX(age) FROM users.csv WHERE age > 20 GROUP BY stack"))))

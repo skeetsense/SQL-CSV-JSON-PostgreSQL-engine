@@ -94,3 +94,6 @@ if __name__ == "__main__":
 # export https_proxy=http://happ-socks:BLdjfVcpO2p2@127.0.0.1:10808
 # export ALL_PROXY=socks5://happ-socks:BLdjfVcpO2p2@127.0.0.1:10808
 # python bot.py
+# unset http_proxy
+# unset https_proxy
+# unser ALL_PROXY
