@@ -12,6 +12,7 @@
 - Обработка ошибок в запросах
 - Сортировка: `ORDER BY column ASC/DESC`
 - Ограничение вывода: `LIMIT N`
+- Группировка и агрегация: `GROUP BY column`, функции `COUNT`, `SUM`, `AVG`, `MAX`, `MIN`
 
 ## Примеры использования
 
@@ -33,6 +34,9 @@ execute(parse(tokenize("SELECT name, age FROM users.csv ORDER BY age DESC")))
 
 # Лимит
 execute(parse(tokenize("SELECT * FROM users.csv LIMIT 3")))
+
+# Группировка с агрегацией
+execute(parse(tokenize("SELECT stack, COUNT(name) FROM users.csv GROUP BY stack ORDER BY stack ASC")))
 
 ```
 
