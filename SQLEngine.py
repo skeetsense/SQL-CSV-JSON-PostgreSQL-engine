@@ -8,7 +8,7 @@ def tokenize(query: str) -> list[str]:
     tokens = re.findall(token_pattern, query)
     # преобразуем запрос с помощью регулярки
 
-    keywords = {'SELECT', 'FROM', 'WHERE', 'AND', 'OR', 'LIMIT', 'ORDER', 'BY', 'GROUP'}
+    keywords = {'SELECT', 'FROM', 'WHERE', 'AND', 'OR', 'LIMIT', 'ORDER', 'BY', 'GROUP', 'MIN', 'MAX', 'COUNT', 'AVG', 'SUM'}
     # ключевые слова для запросов
     tokens = [t.upper() if t.upper() in keywords else t for t in tokens]
     # приводит все ключевые слова в верхний регистр
