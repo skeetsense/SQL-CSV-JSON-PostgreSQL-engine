@@ -1,21 +1,21 @@
 import csv, re, json
 # Лексер, парсер AND/OR, CSV-files
 
-
+# лексер
 def tokenize(query: str) -> list[str]:
     token_pattern = r'(>=|<=|!=|=|>|<|,|;|\'.*?\'|\*|\(|\)|[\w.]+)'
     # регулярка, убирает лишние символы из запроса и разбивает на список
     tokens = re.findall(token_pattern, query)
     # преобразуем запрос с помощью регулярки
 
-    keywords = {'SELECT', 'FROM', 'WHERE', 'AND', 'OR', 'LIMIT', 'ORDER', 'BY', 'GROUP', 'MIN', 'MAX', 'COUNT', 'AVG', 'SUM'}
+    keywords = {'SELECT', 'FROM', 'WHERE', 'AND', 'OR', 'LIMIT', 'ORDER', 'BY', 'GROUP', 'MIN', 'MAX', 'COUNT', 'AVG', 'SUM', 'INNER', 'JOIN', 'ON'}
     # ключевые слова для запросов
     tokens = [t.upper() if t.upper() in keywords else t for t in tokens]
     # приводит все ключевые слова в верхний регистр
     # select -> SELECT
     return tokens
 
-
+# парсер
 def parse(tokens: list[str]) -> dict:
 
     data = {
@@ -25,6 +25,7 @@ def parse(tokens: list[str]) -> dict:
     where = {
 
     }
+    aggregate = None
     # дополнительный словарь для структуры условия(-ий)
     # доп словарь под group by
     # function - агрегат(функция)
@@ -67,11 +68,48 @@ def parse(tokens: list[str]) -> dict:
 
     data['columns'] = columns
     # присваиваем ключу значение списка из пред. цикла
-    try:
-        data['table'] = tokens[tokens.index('FROM')+1]
-    except IndexError:
-        return {"error": "Отсутствует название файла"}
-    # берем название файла, оно в любом случае будет после FROM
+
+
+    if 'JOIN' in tokens and 'ON' in tokens and '=' in tokens:
+        data['join'] = {}
+        join_index = tokens.index('JOIN')
+        from_index = tokens.index('FROM')
+        data['join']['type'] = 'INNER'
+        if join_index - from_index == 3:
+            if tokens[join_index - 1] == 'INNER':
+                pass
+            else:
+                return {'error': 'inner error'}
+        
+        elif join_index - from_index == 2 and 'INNER' not in tokens:
+            pass
+        else:
+            return {'error': 'INNER JOIN error'}
+        
+        try:
+            data['join']['main_table'] = tokens[from_index + 1]
+            data['join']['join_table'] = tokens[join_index + 1]
+        except IndexError:
+            return {"error": "Отсутствует название файла"}
+        
+
+        if tokens[join_index + 2] == "ON":
+            on_index = tokens.index('ON')
+            if tokens[on_index + 2] == "=":
+                data['join']['left_key'] = tokens[on_index + 1]
+                data['join']['right_key'] = tokens[on_index + 3]
+            else:
+                return {'error': 'неверное on'}
+            
+        else:
+            return {'error': 'отсутствует ON after JOIN'}
+        
+    else:
+        try:
+            data['main_table'] = tokens[tokens.index('FROM')+1]
+        except IndexError:
+            return {"error": "Отсутствует название файла"}
+            # берем название файла, оно в любом случае будет после FROM
 
 
     if 'WHERE' in tokens:
@@ -196,7 +234,6 @@ def parse(tokens: list[str]) -> dict:
     
     return data
 
-
 # переводит значение в число, все элементы таблицы csv-file - являются строкой
 def to_number(s):
     try:
@@ -228,8 +265,40 @@ def check_condition(condition: dict, row: dict) -> bool:
     
     return False
 
+# для обработки INNER JOIN
+def hash_join(main_rows, join_rows, left_key, right_key):
+    # где main_rows - основная таблица
+    # join rows - присоед. таблица
+    # left key - строка по которой будем искать совпадения
+    # right key - такая же строка для поиска совпадений
+    # строим умный каталог
+    catalog = {}
+    for row in join_rows:
+        catalog[row[right_key]] = row
+        # создали каталог, было [{}] -> стало {{}}, для O(1) поиска
+
+    # склеиваем данные 
+    result = []
+    for main_row in main_rows:
+        if main_row[left_key] in catalog:
+
+            # берем строку main_row - и достаем значение по ключу left_key
+            # left_key = right_key - обязательно
+            # тут мы смотрим есть ли это значение среди ключей в catalog - поиск совпадений
+
+            join_row = catalog[main_row[left_key]]
+            # если проверка прошла - сохраняем полную строку для удобства
+            combined_row = {**main_row, **join_row}
+            # **main_row | **join_row - распаковка словаря. берет все пары ключ-значение и "высыпает их в новый словарь"
+
+            result.append(combined_row)
+            # добавляем склееную строку в результат
+
+    return result
+
+# основная исполняющая функция
 def execute(parced_query: dict) -> None:
-    table = parced_query['table']
+    table = parced_query['join']['main_table']
 
     result = []
     # для return _результат
@@ -238,27 +307,29 @@ def execute(parced_query: dict) -> None:
     # -- CSV --
     if table.endswith('.csv'):
 
-        with open(parced_query['table'], 'r') as file:
-            # открываем файл в режиме чтения, table = users.csv
-            reader = csv.DictReader(file)
-            # reader теперь объект DictReader
+        with open(table, 'r') as file:
+            # table = users.csv
 
-            # if parced_query['columns'] == ["*"]:
-            #     print(reader.fieldnames)
-            #     # * - значит вывод всех заголовков
-            # else:
-            #     for col in parced_query['columns']:
-            #         print(col, end=' ')
-            #     print()
-            #     # или выводим все заголовки которые указаны в запросе
-            #     # дополнительный print чтобы строки не слипались после end = " "
-
-            where = parced_query.get('where')
-            # where = parced_query['where']
-            matched_rows = []
-            # для сортировки строк с последующим выводом
-            grouped = False
+            reader_main = csv.DictReader(file)  # reader теперь объект DictReader
+            where = parced_query.get('where')  #  where = parced_query['where']
+            matched_rows = [] # для сортировки строк с последующим выводом
+            grouped = False # наш флаг для group by
             
+            if 'join' in parced_query:
+                join_table = parced_query['join']['join_table']
+                left_key = parced_query['join']['left_key'].split('.')[1]
+                right_key = parced_query['join']['right_key'].split('.')[1]
+
+                main_rows = list(reader_main)
+            
+                with open(join_table, 'r') as file:
+                    join_rows = list(csv.DictReader(file))
+                
+                    result_join = hash_join(main_rows, join_rows, left_key, right_key)
+                    reader_main = result_join
+
+
+
             if where:
                 # если условие есть
                 conditions = where.get('conditions')
@@ -267,7 +338,7 @@ def execute(parced_query: dict) -> None:
                 # logic = parced_query['where']['logic']
                 
 
-                for row in reader:
+                for row in reader_main:
                     if logic is None:
                         # одно условие
                         match = check_condition(conditions[0], row)
@@ -389,7 +460,7 @@ def execute(parced_query: dict) -> None:
             else:
 
                 # если WHERE отсутствует
-                for row in reader:
+                for row in reader_main:
                     matched_rows.append(row)
                 # собираем все строки(без проверки, where нет)
 
@@ -478,6 +549,18 @@ def execute(parced_query: dict) -> None:
                 matched_rows = []
                 # если LIMIT нету в запросе = None | счетчик для limit
                 grouped = False
+
+                if 'join' in parced_query:
+                    join_table = parced_query['join']['join_table']
+                    left_key = parced_query['join']['left_key'].split('.')[1]
+                    right_key = parced_query['join']['right_key'].split('.')[1]
+
+                    main_rows = data
+                
+                    with open(join_table, 'r') as file:
+                        join_rows = json.load(file)
+                    
+                        data = hash_join(main_rows, join_rows, left_key, right_key)
 
                 if where:
                     conditions = where.get('conditions')
@@ -637,11 +720,17 @@ def execute(parced_query: dict) -> None:
     return result
 
 
-# Тест 1: COUNT с GROUP BY и ORDER BY
-print(execute(parse(tokenize("SELECT stack, COUNT(name) FROM users.csv GROUP BY stack ORDER BY stack ASC"))))
+# 1. Простой INNER JOIN (должен склеить две таблицы)
+print(execute(parse(tokenize("SELECT * FROM sales.csv INNER JOIN pizzas.csv ON sales.pizza_id = pizzas.pizza_id"))))
 
-# Тест 2: AVG с GROUP BY и LIMIT
-print(execute(parse(tokenize("SELECT city, AVG(salary) FROM users.csv GROUP BY city ORDER BY city LIMIT 2"))))
+# 2. JOIN с фильтрацией WHERE (только пиццы дороже 500)
+print(execute(parse(tokenize("SELECT * FROM sales.csv INNER JOIN pizzas.csv ON sales.pizza_id = pizzas.pizza_id WHERE price > 500"))))
 
-# Тест 3: MAX с GROUP BY и WHERE
-print(execute(parse(tokenize("SELECT stack, MAX(age) FROM users.csv WHERE age > 20 GROUP BY stack"))))
+# 3. JOIN с сортировкой ORDER BY DESC (по цене)
+print(execute(parse(tokenize("SELECT * FROM sales.csv INNER JOIN pizzas.csv ON sales.pizza_id = pizzas.pizza_id ORDER BY price DESC"))))
+
+# 4. JOIN с LIMIT (только первые 2 строки)
+print(execute(parse(tokenize("SELECT * FROM sales.csv INNER JOIN pizzas.csv ON sales.pizza_id = pizzas.pizza_id LIMIT 2"))))
+
+# 5. JOIN с GROUP BY и агрегацией (суммарное количество продаж по каждой пицце)
+print(execute(parse(tokenize("SELECT name, SUM(quantity) FROM sales.csv INNER JOIN pizzas.csv ON sales.pizza_id = pizzas.pizza_id GROUP BY name"))))
