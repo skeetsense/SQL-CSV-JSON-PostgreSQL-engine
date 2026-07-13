@@ -13,6 +13,7 @@
 - Сортировка: `ORDER BY column ASC/DESC`
 - Ограничение вывода: `LIMIT N`
 - Группировка и агрегация: `GROUP BY column`, функции `COUNT`, `SUM`, `AVG`, `MAX`, `MIN`
+- Соединение таблиц: `INNER JOIN ... ON ... = ...`
 
 ## Примеры использования
 
@@ -38,6 +39,9 @@ execute(parse(tokenize("SELECT * FROM users.csv LIMIT 3")))
 # Группировка с агрегацией
 execute(parse(tokenize("SELECT stack, COUNT(name) FROM users.csv GROUP BY stack ORDER BY stack ASC")))
 
+# INNER JOIN
+execute(parse(tokenize("SELECT * FROM sales.csv INNER JOIN pizzas.csv ON sales.pizza_id = pizzas.pizza_id")))
+
 ```
 
 ## Структура проекта
@@ -48,6 +52,7 @@ execute(parse(tokenize("SELECT stack, COUNT(name) FROM users.csv GROUP BY stack 
 - check_condition() - проверка одного условия
 - to_number() - приводит строки к числу
 - api.py - FastAPI - обертка для движка
+- hash_join() - функция для соединения двух таблиц методом Hash Join
 
 ## Запуск
 ```python
