@@ -1,14 +1,16 @@
 import csv, json
+from os import execle
+
 
 # переводит значение в число, все элементы таблицы csv-file - являются строкой
 def to_number(s):
     try:
         return int(s)
-    except ValueError:
+    except (ValueError, TypeError):
         try:
             return float(s)
-        except:
-            return s
+        except (ValueError, TypeError):
+            return None
 
 
 # функция для проверки условий
@@ -16,6 +18,9 @@ def check_condition(condition: dict, row: dict) -> bool:
     operator = condition['operator']
     column = to_number(row[condition['column']])
     value = to_number(condition['value'].strip("'"))
+
+    if column is None or value is None:
+        return False
 
     if operator == '>' and column > value:
         return True
@@ -41,7 +46,10 @@ def hash_join(main_rows, join_rows, left_key, right_key):
     # строим умный каталог
     catalog = {}
     for row in join_rows:
-        catalog[row[right_key]] = row
+        try:
+            catalog[row[right_key]] = row
+        except KeyError:
+            return {'error': f'колонка {right_key} не найдена'}
         # создали каталог, было [{}] -> стало {{}}, для O(1) поиска
 
     # склеиваем данные
@@ -66,15 +74,20 @@ def hash_join(main_rows, join_rows, left_key, right_key):
 
 def read_data(table_name):
     # читает данные из csv/json file и return list(dict{})
-    if table_name.endswith('.csv'):
-        with open(table_name, 'r') as file:
-            return list(csv.DictReader(file))
-    elif table_name.endswith('.json'):
-        with open(table_name, 'r') as file:
-            return json.load(file)
+    try:
+        if table_name.endswith('.csv'):
+            with open(table_name, 'r') as file:
+                return list(csv.DictReader(file))
+        elif table_name.endswith('.json'):
+            with open(table_name, 'r') as file:
+                return json.load(file)
+        else:
+            return {'error': 'не поддерживаемый формат файла'}
+    except FileNotFoundError:
+        return {'error': 'файл не существует'}
 
-    else:
-        return {'error': 'не поддерживаемый формат файла'}
+
+
 
 
 # заменяет все 4 блока(csv, json, с where и без)
@@ -90,7 +103,6 @@ def process_rows(data, parced_query):
         logic = where.get('logic')
 
         for row in data:
-            # тут вместо reader - data
             if logic is None:
                 match = check_condition(conditions[0], row)
 
@@ -110,6 +122,8 @@ def process_rows(data, parced_query):
 
             if match:
                 matched_rows.append(row)
+            else:
+                return {'error': 'Неверный тип данных'}
 
     else:
         matched_rows = list(data)
@@ -117,7 +131,10 @@ def process_rows(data, parced_query):
     if parced_query.get('group_by'):
         groups = {}
         for row in matched_rows:
-            key = row[parced_query['group_by']]
+            try:
+                key = row[parced_query['group_by']]
+            except KeyError:
+                return {'error': f'колонка в группировке не существует'}
             if key not in groups:
                 groups[key] = []
             groups[key].append(row)
@@ -148,10 +165,13 @@ def process_rows(data, parced_query):
     order_by = parced_query.get('order_by')
     if order_by:
         reverse = parced_query.get('order_direction') == 'DESC'
-        matched_rows.sort(
-            key=lambda r: to_number(r.get(order_by, '')),
-            reverse=reverse
-        )
+        try:
+            matched_rows.sort(
+                key=lambda r: to_number(r.get(order_by, '')),
+                reverse=reverse
+            )
+        except TypeError:
+            return {'error': 'сортировка по несуществующей колонке'}
 
     limit = parced_query.get('limit')
     for i, row in enumerate(matched_rows):
@@ -170,7 +190,10 @@ def process_rows(data, parced_query):
             else:
                 row_data = {}
                 for col in parced_query['columns']:
-                    row_data[col] = row[col]
+                    try:
+                        row_data[col] = row[col]
+                    except KeyError:
+                        return {'error': f'колонка {col} не существует'}
                 result.append(row_data)
 
     return result

@@ -8,6 +8,11 @@ from parser import parse, tokenize
 
 # основная исполняющая функция
 def execute(parced_query: dict) -> None:
+
+    if 'error' in parced_query :
+        return parced_query
+    # если ошибка на уровне лексера/парсера
+
     # определяем откуда брать данные(таблица)
     if 'join' in parced_query:
         table = parced_query['join']['main_table']
@@ -16,6 +21,9 @@ def execute(parced_query: dict) -> None:
 
     # читаем csv или json
     data = read_data(table)
+    if isinstance(data, dict) and 'error' in data:
+        return data
+
     if data is None:
         return {'error': 'Файл пуст или не поддерживается'}
 
@@ -30,22 +38,12 @@ def execute(parced_query: dict) -> None:
             return {'error': 'Файл для JOIN не найден или пуст'}
 
         data = hash_join(data, join_data, left_key, right_key)
+        if isinstance(data, dict) and 'error' in data:
+            return data
 
     return process_rows(data, parced_query)
 
 
 
 # 1. Простой INNER JOIN (должен склеить две таблицы)
-print(execute(parse(tokenize("SELECT * FROM sales.csv INNER JOIN pizzas.csv ON sales.pizza_id = pizzas.pizza_id"))))
-
-# 2. JOIN с фильтрацией WHERE (только пиццы дороже 500)
-print(execute(parse(tokenize("SELECT * FROM sales.csv INNER JOIN pizzas.csv ON sales.pizza_id = pizzas.pizza_id WHERE price > 500"))))
-
-# 3. JOIN с сортировкой ORDER BY DESC (по цене)
-print(execute(parse(tokenize("SELECT * FROM sales.csv INNER JOIN pizzas.csv ON sales.pizza_id = pizzas.pizza_id ORDER BY price DESC"))))
-
-# 4. JOIN с LIMIT (только первые 2 строки)
-print(execute(parse(tokenize("SELECT * FROM sales.csv INNER JOIN pizzas.csv ON sales.pizza_id = pizzas.pizza_id LIMIT 2"))))
-
-# 5. JOIN с GROUP BY и агрегацией (суммарное количество продаж по каждой пицце)
-print(execute(parse(tokenize("SELECT name, SUM(quantity) FROM sales.csv INNER JOIN pizzas.csv ON sales.pizza_id = pizzas.pizza_id GROUP BY name"))))
+print(execute(parse(tokenize("SELECT * FROM sales.csv INNER JOIN empty_file.csv ON sales.pizza_id = empty_file.pizza_id"))))

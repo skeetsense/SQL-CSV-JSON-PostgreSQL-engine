@@ -37,7 +37,6 @@ def parse(tokens: list[str]) -> dict:
         return {"error": "SELECT не найден"}
 
     data['command'] = 'SELECT'
-    # в ином случае command = select
     columns = []
     # список для столбцов
 
@@ -46,7 +45,10 @@ def parse(tokens: list[str]) -> dict:
 
         if idx <= ignore: continue
 
-        if i == ',': continue
+        if i == ',':
+            if tokens[idx + 1] in ('MIN', 'MAX', 'AVG', 'COUNT', 'SUM', 'FROM'):
+                return {'error': 'Висячая запятая'}
+            continue
 
         if i in ('MIN', 'MAX', 'AVG', 'COUNT', 'SUM'):
             if idx + 3 < len(tokens) and tokens[idx + 1] == '(' and tokens[idx + 3] == ')':
@@ -64,45 +66,54 @@ def parse(tokens: list[str]) -> dict:
         else:
             columns.append(i)
 
+    if not columns:
+        return {'error':'Нет столбцов'}
+
     if aggregate:
         data['aggregate'] = aggregate
 
     data['columns'] = columns
     # присваиваем ключу значение списка из пред. цикла
 
-    if 'JOIN' in tokens and 'ON' in tokens and '=' in tokens:
-        data['join'] = {}
-        join_index = tokens.index('JOIN')
-        from_index = tokens.index('FROM')
-        data['join']['type'] = 'INNER'
-        if join_index - from_index == 3:
-            if tokens[join_index - 1] == 'INNER':
+
+    if 'JOIN' in tokens:
+        if  'ON' in tokens and '=' in tokens:
+            data['join'] = {}
+            join_index = tokens.index('JOIN')
+            from_index = tokens.index('FROM')
+            data['join']['type'] = 'INNER'
+            if join_index - from_index == 3:
+                if tokens[join_index - 1] == 'INNER':
+                    pass
+                else:
+                    return {'error': 'inner error'}
+
+            elif join_index - from_index == 2 and 'INNER' not in tokens:
                 pass
             else:
-                return {'error': 'inner error'}
+                return {'error': 'INNER JOIN error'}
 
-        elif join_index - from_index == 2 and 'INNER' not in tokens:
-            pass
-        else:
-            return {'error': 'INNER JOIN error'}
+            try:
+                data['join']['main_table'] = tokens[from_index + 1]
+                data['join']['join_table'] = tokens[join_index + 1]
+            except IndexError:
+                return {"error": "Отсутствует название файла"}
 
-        try:
-            data['join']['main_table'] = tokens[from_index + 1]
-            data['join']['join_table'] = tokens[join_index + 1]
-        except IndexError:
-            return {"error": "Отсутствует название файла"}
+            if tokens[join_index + 2] == "ON":
+                on_index = tokens.index('ON')
+                if tokens[on_index + 2] == "=":
+                    data['join']['left_key'] = tokens[on_index + 1]
+                    try:
+                        data['join']['right_key'] = tokens[on_index + 3]
+                    except IndexError:
+                        return {'error': 'нет правого токена join'}
+                else:
+                    return {'error': 'неверное on'}
 
-        if tokens[join_index + 2] == "ON":
-            on_index = tokens.index('ON')
-            if tokens[on_index + 2] == "=":
-                data['join']['left_key'] = tokens[on_index + 1]
-                data['join']['right_key'] = tokens[on_index + 3]
             else:
-                return {'error': 'неверное on'}
-
+                return {'error': 'отсутствует название таблицы'}
         else:
-            return {'error': 'отсутствует ON after JOIN'}
-
+            return {'error': 'отсутствует \'=\' или \'ON\''}
     else:
         try:
             data['main_table'] = tokens[tokens.index('FROM') + 1]
@@ -117,7 +128,7 @@ def parse(tokens: list[str]) -> dict:
         # получаем список после where
 
         if len(rest) < 3:
-            return {"error": "Отсутствует column/operator/value"}
+            return {"error": "Отсутствует условие"}
             # если условие есть, меньше чем 3 элемента в rest быть НЕ МОЖЕТ
 
         # ищем AND или OR
@@ -224,7 +235,7 @@ def parse(tokens: list[str]) -> dict:
             try:
                 data['group_by'] = tokens[group_index + 2]
             except IndexError:
-                return {"error": "IndexError  |  group by построен неправильно"}
+                return {"error": "group by построен неправильно"}
         else:
             return {"error": "GROUP !!BY!!"}
 
