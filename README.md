@@ -1,6 +1,28 @@
-# SQL-CSV-JSON Engine
+# SQL-CSV-JSON-PostgreSQL Engine
 
-Собственный SQL-подобный движок запросов к CSV и JSON файлам на Python.
+Собственный SQL-подобный движок запросов к CSV, JSON файлам и BD PostgreSQL на Python.
+
+## Что это такое?
+Если у вас есть данные в Excel-таблицах (CSV), JSON-файлах или базе данных PostgreSQL,
+этот инструмент позволяет задавать вопросы на языке запросов (SQL) и получать мгновенные ответы. 
+Вам больше не нужно вручную фильтровать, сортировать и считать данные — движок сделает всё за вас.
+
+## Поддержка PostgreSQL
+Движок умеет работать с реальной базой данных. Настройки подключения хранятся в `DB_CONFIG`. 
+Пример настройки для таблицы `users`:
+\```python
+DB_CONFIG = {
+    "users_pg": {
+        'type': 'postgresql',
+        'dbname': 'sk33t_db',
+        'user': 'sk33t',
+        'host': 'localhost',
+        'table': 'users'
+    }
+    # где "users_pg" - название таблицы
+}
+\```
+После этого можно выполнять запросы: `SELECT * FROM users_pg WHERE age > 20`
 
 ## Возможности
 
@@ -18,31 +40,42 @@
 ## Примеры использования
 
 ```python
-# Простое условие
-execute(parse(tokenize("SELECT name, age FROM users.csv WHERE age > 20")))
+# SELECT
+print(parse(tokenize("SELECT name, age FROM users.csv WHERE age > 20")))
 
-# AND
-execute(parse(tokenize("SELECT name, stack FROM users.json WHERE age > 20 AND city = 'SPB'")))
+# JOIN с фильтрацией
+print(parse(tokenize("SELECT * FROM sales.csv INNER JOIN pizzas.csv ON sales.pizza_id = pizzas.pizza_id WHERE price > 500")))
 
-# OR
-execute(parse(tokenize("SELECT name, stack, city FROM users.csv WHERE stack = 'Java' OR city = 'SPB'")))
+# GROUP BY с агрегацией
+print(parse(tokenize("SELECT stack, COUNT(name) FROM users.csv GROUP BY stack ORDER BY stack ASC")))
 
-# Все колонки
-execute(parse(tokenize("SELECT * FROM users.csv WHERE salary >= 75000")))
+# ORDER BY с LIMIT
+print(parse(tokenize("SELECT name, salary FROM users.csv ORDER BY salary DESC LIMIT 3")))
 
-# Сортировка
-execute(parse(tokenize("SELECT name, age FROM users.csv ORDER BY age DESC")))
+# error: нет колонок
+print(parse(tokenize("SELECT FROM users.csv")))
 
-# Лимит
-execute(parse(tokenize("SELECT * FROM users.csv LIMIT 3")))
+# error:несуществующий файл
+print(parse(tokenize("SELECT * FROM non_existent_file.csv")))
 
-# Группировка с агрегацией
-execute(parse(tokenize("SELECT stack, COUNT(name) FROM users.csv GROUP BY stack ORDER BY stack ASC")))
+# error: висячая запятая
+print(parse(tokenize("SELECT name, FROM users.csv")))
 
-# INNER JOIN
-execute(parse(tokenize("SELECT * FROM sales.csv INNER JOIN pizzas.csv ON sales.pizza_id = pizzas.pizza_id")))
+# error: неверный JOIN
+print(parse(tokenize("SELECT * FROM sales.csv INNER JOIN pizzas.csv ON sales.pizza_id = pizzas.pizza_id WHERE nonexistent_column > 100")))
+
+# Простой запрос к PostgreSQL
+print(parse(tokenize("SELECT * FROM users_pg WHERE age > 20")))
+
+# JOIN между CSV и PostgreSQL (если sales в CSV, а pizzas в PostgreSQL — настрой конфиг)
+print(parse(tokenize("SELECT * FROM sales.csv INNER JOIN pizzas_pg ON sales.pizza_id = pizzas_pg.pizza_id")))
 
 ```
+## Быстрый старт
+1. `git clone https://github.com/skeetsense/sql-csv-engine`
+2. `pip install -r requirements.txt`
+3. `python src/SQLEngine.py` — для тестов
+4. `uvicorn src.api:app --reload` — для API
 
 ## Структура проекта
 
@@ -53,6 +86,9 @@ execute(parse(tokenize("SELECT * FROM sales.csv INNER JOIN pizzas.csv ON sales.p
 - to_number() - приводит строки к числу
 - api.py - FastAPI - обертка для движка
 - hash_join() - функция для соединения двух таблиц методом Hash Join
+- read_data() - открывает файл/таблицу, читает данные
+- fetch_all_from_postgres() - функция для подключение, обработки таблицы из PostgreSQL
+- process_rows() - вся логика движка
 
 ## Запуск
 ```python
