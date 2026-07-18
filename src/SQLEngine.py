@@ -45,5 +45,36 @@ def execute(parced_query: dict) -> None:
 
 
 
-# 1. Простой INNER JOIN (должен склеить две таблицы)
-print(execute(parse(tokenize("SELECT * FROM sales.csv INNER JOIN empty_file.csv ON sales.pizza_id = empty_file.pizza_id"))))
+# Простой SELECT
+print(parse(tokenize("SELECT name, age FROM users.csv WHERE age > 20")))
+
+# JOIN с фильтрацией
+print(parse(tokenize("SELECT * FROM sales.csv INNER JOIN pizzas.csv ON sales.pizza_id = pizzas.pizza_id WHERE price > 500")))
+
+# GROUP BY с агрегацией
+print(parse(tokenize("SELECT stack, COUNT(name) FROM users.csv GROUP BY stack ORDER BY stack ASC")))
+
+# ORDER BY с LIMIT
+print(parse(tokenize("SELECT name, salary FROM users.csv ORDER BY salary DESC LIMIT 3")))
+
+# Нет колонок
+print(parse(tokenize("SELECT FROM users.csv")))
+
+# Несуществующий файл
+print(parse(tokenize("SELECT * FROM non_existent_file.csv")))
+
+# Висячая запятая
+print(parse(tokenize("SELECT name, FROM users.csv")))
+
+# Неверный JOIN
+print(parse(tokenize("SELECT * FROM sales.csv INNER JOIN pizzas.csv ON sales.pizza_id = pizzas.pizza_id WHERE nonexistent_column > 100")))
+
+# Перед запуском убедись, что таблица users создана в sk33t_db:
+# CREATE TABLE users (name TEXT, age INT, stack TEXT, salary INT, city TEXT);
+# INSERT INTO users VALUES ('John', 26, 'Java', 80000, 'NY'), ('Vlad', 18, 'Python', 60000, 'SPB'), ('Mike', 30, 'Java', 90000, 'MSK');
+
+# Простой запрос к PostgreSQL
+print(parse(tokenize("SELECT * FROM users_pg WHERE age > 20")))
+
+# JOIN между CSV и PostgreSQL (если sales в CSV, а pizzas в PostgreSQL — настрой конфиг)
+print(parse(tokenize("SELECT * FROM sales.csv INNER JOIN pizzas_pg ON sales.pizza_id = pizzas_pg.pizza_id")))

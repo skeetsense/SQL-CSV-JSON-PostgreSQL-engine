@@ -1,0 +1,6 @@
+fastapi
+uvicorn
+python-telegram-bot
+httpx
+python-dotenv
+psycopg2

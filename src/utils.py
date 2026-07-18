@@ -1,5 +1,6 @@
+from FirstPetProject.src.db_adapter import fetch_all_from_postgres
+from FirstPetProject.src.db_config import DB_CONFIG
 import csv, json
-from os import execle
 
 
 # переводит значение в число, все элементы таблицы csv-file - являются строкой
@@ -75,20 +76,23 @@ def hash_join(main_rows, join_rows, left_key, right_key):
 def read_data(table_name):
     # читает данные из csv/json file и return list(dict{})
     try:
-        if table_name.endswith('.csv'):
-            with open(table_name, 'r') as file:
-                return list(csv.DictReader(file))
-        elif table_name.endswith('.json'):
-            with open(table_name, 'r') as file:
-                return json.load(file)
+        if table_name in DB_CONFIG:
+            # проверяем, если название таблицы из конфигурационного файла то:
+            source = DB_CONFIG[table_name]
+            # то теперь sourse = словарю который описан для этой таблицы
+            if source['type'] == 'csv':
+                with open(table_name, 'r') as file:
+                    return list(csv.DictReader(file))
+            elif source['type'] == 'json':
+                with open(table_name, 'r') as file:
+                    return json.load(file)
+            elif source['type'] == 'postgresql':
+                return fetch_all_from_postgres(source)  
+
         else:
             return {'error': 'не поддерживаемый формат файла'}
     except FileNotFoundError:
         return {'error': 'файл не существует'}
-
-
-
-
 
 # заменяет все 4 блока(csv, json, с where и без)
 def process_rows(data, parced_query):
