@@ -1,7 +1,10 @@
-from FirstPetProject.src.db_adapter import fetch_all_from_postgres
-from FirstPetProject.src.db_config import DB_CONFIG
+from db_adapter import fetch_all_from_postgres
+from db_config import DB_CONFIG
 import csv, json
+import os
 
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA_DIR = os.path.join(BASE_DIR, 'data')
 
 # переводит значение в число, все элементы таблицы csv-file - являются строкой
 def to_number(s):
@@ -75,24 +78,37 @@ def hash_join(main_rows, join_rows, left_key, right_key):
 
 def read_data(table_name):
     # читает данные из csv/json file и return list(dict{})
-    try:
-        if table_name in DB_CONFIG:
-            # проверяем, если название таблицы из конфигурационного файла то:
-            source = DB_CONFIG[table_name]
-            # то теперь sourse = словарю который описан для этой таблицы
-            if source['type'] == 'csv':
-                with open(table_name, 'r') as file:
-                    return list(csv.DictReader(file))
-            elif source['type'] == 'json':
-                with open(table_name, 'r') as file:
-                    return json.load(file)
-            elif source['type'] == 'postgresql':
-                return fetch_all_from_postgres(source)  
+    if table_name in DB_CONFIG:
+        # проверяем, если название таблицы из конфигурационного файла то:
+        source = DB_CONFIG[table_name]
+        # то теперь sourse = словарю который описан для этой таблицы
+        if source['type'] == 'csv':
+            with open(table_name, 'r') as file:
+                return list(csv.DictReader(file))
+        elif source['type'] == 'json':
+            with open(table_name, 'r') as file:
+                return json.load(file)
+        elif source['type'] == 'postgresql':
+            return fetch_all_from_postgres(source)
 
+    try:
+        if table_name.endswith('.csv'):
+            with open(table_name, 'r') as file:
+                return list(csv.DictReader(file))
+        if table_name.endswith('.json'):
+            with open(table_name, 'r') as file:
+                return json.load(file)
         else:
-            return {'error': 'не поддерживаемый формат файла'}
+            return None
+
     except FileNotFoundError:
-        return {'error': 'файл не существует'}
+
+        try:
+            path = os.path.join(DATA_DIR, table_name)
+            with open(path, 'r') as file:
+                return list(csv.DictReader(file))
+        except FileNotFoundError:
+            return {'error': 'файл не существует'}
 
 # заменяет все 4 блока(csv, json, с where и без)
 def process_rows(data, parced_query):
@@ -126,8 +142,6 @@ def process_rows(data, parced_query):
 
             if match:
                 matched_rows.append(row)
-            else:
-                return {'error': 'Неверный тип данных'}
 
     else:
         matched_rows = list(data)
