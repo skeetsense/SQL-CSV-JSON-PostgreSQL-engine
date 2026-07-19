@@ -72,9 +72,9 @@ print(parse(tokenize("SELECT * FROM sales.csv INNER JOIN pizzas_pg ON sales.pizz
 
 ```
 ## Быстрый старт
-1. `git clone https://github.com/skeetsense/sql-csv-engine`
+1. `git clone https://github.com/skeetsense/SQL-CSV-JSON-PostgreSQL-engine`
 2. `pip install -r requirements.txt`
-3. `python src/SQLEngine.py` — для тестов
+3. `python tests/...` — для тестов
 4. `uvicorn src.api:app --reload` — для API
 
 ## Структура проекта
@@ -144,5 +144,9 @@ docker run -p 8000:8000 sql-engine
 
 ## Автор
 
-- Разработано в качестве учебного проекта для понимания работы парсеров и движков запросов
+**sk33t** skeetsense
+
+Этот проект создан как демонстрация способности проектировать и реализовывать сложные системы с нуля: от лексера и парсера SQL-подобного синтаксиса до интеграции с PostgreSQL и упаковки в Docker.
+
+Цель — не заменить существующие СУБД, а показать глубокое понимание принципов их работы и навыки построения архитектуры на Python.
 
