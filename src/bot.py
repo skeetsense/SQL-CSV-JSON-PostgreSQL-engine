@@ -8,7 +8,8 @@ from telegram.ext import Application, CommandHandler, MessageHandler, filters, C
 # filters - различает типы сообщений
 # contexttypes - класс для типизации context, чтобы ide подсказывал методы
 
-from SQLEngine import tokenize, parse, execute
+from SQLEngine import execute
+from parser import tokenize, parse
 import os
 from dotenv import load_dotenv
 

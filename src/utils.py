@@ -1,8 +1,3 @@
-from unittest import result
-
-from packaging import _tokenizer
-
-from db_adapter import fetch_all_from_postgres
 from db_config import DB_CONFIG
 import csv, json
 import os

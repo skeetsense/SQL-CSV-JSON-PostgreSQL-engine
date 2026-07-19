@@ -2,7 +2,8 @@ from fastapi import FastAPI, HTTPException, Query
 # FastAPI - класс для создания приложения
 # HTTPException - для возвращения ошибок с правильными http-codes
 # query - описать параметр запроса в URL (то что после ?q=)
-from SQLEngine import tokenize, execute, parse
+from parser import tokenize, parse
+from SQLEngine import execute
 # ну и импортируем с нашего файла 3 главные функции 
 
 
