@@ -1,3 +1,7 @@
+from unittest import result
+
+from packaging import _tokenizer
+
 from db_adapter import fetch_all_from_postgres
 from db_config import DB_CONFIG
 import csv, json
@@ -6,15 +10,29 @@ import os
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(BASE_DIR, 'data')
 
+
+_TO_NUMBER_CACHE = {}
+# _to... - '_' - означает, что переменная только для внутреннего использования
+# даже если мы импортируем, мы намекаем "это для использования внутри, не лезь"
 # переводит значение в число, все элементы таблицы csv-file - являются строкой
 def to_number(s):
+    if s in _TO_NUMBER_CACHE:
+        return _TO_NUMBER_CACHE[s]
+    # проверяем, считали мы это значение раньше или нет
+
     try:
-        return int(s)
+        result = int(s)
     except (ValueError, TypeError):
         try:
-            return float(s)
+            result = float(s)
         except (ValueError, TypeError):
-            return None
+            result = None
+
+    _TO_NUMBER_CACHE[s] = result
+    # вычислили - положили в кеш
+    # если результат раньше уже считали - выведем его без перевода
+    # меняем память на скорость. во всем правильный трейд.
+    return result
 
 
 # функция для проверки условий
@@ -62,7 +80,6 @@ def hash_join(main_rows, join_rows, left_key, right_key):
         if main_row[left_key] in catalog:
 
             # берем строку main_row - и достаем значение по ключу left_key
-            # left_key = right_key - обязательно
             # тут мы смотрим есть ли это значение среди ключей в catalog - поиск совпадений
 
             join_row = catalog[main_row[left_key]]
@@ -110,6 +127,10 @@ def read_data(table_name):
 
 # заменяет все 4 блока(csv, json, с where и без)
 def process_rows(data, parced_query):
+
+    if isinstance(data, dict) and 'error' in data:
+        return data
+
     matched_rows = []
     result = []
     grouped = False

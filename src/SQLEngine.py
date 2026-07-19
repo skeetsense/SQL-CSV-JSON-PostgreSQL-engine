@@ -22,8 +22,6 @@ def execute(parced_query: dict) -> None:
         data = fetch_all_from_postgres(source, source['table'])
     else:
         data = read_data(table)
-        if isinstance(data, dict) and 'error' in data:
-            return data
 
     if data is None:
         return {'error': 'Файл пуст или не поддерживается'}
