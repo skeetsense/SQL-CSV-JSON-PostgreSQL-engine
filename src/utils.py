@@ -88,8 +88,6 @@ def read_data(table_name):
         elif source['type'] == 'json':
             with open(table_name, 'r') as file:
                 return json.load(file)
-        elif source['type'] == 'postgresql':
-            return fetch_all_from_postgres(source)
 
     try:
         if table_name.endswith('.csv'):

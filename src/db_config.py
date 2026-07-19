@@ -1,8 +1,4 @@
 DB_CONFIG = {
-    "sales": {
-        'type': 'csv',
-    },
-
     "users_pg": {
     'type': 'postgresql',
     'dbname': 'sk33t_db',

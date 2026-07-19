@@ -1,11 +1,7 @@
-import csv, json
+from db_adapter import fetch_all_from_postgres
+from db_config import DB_CONFIG
 from utils import read_data, process_rows, hash_join
-from parser import parse, tokenize
-# обработка join
-# заменяем открытие файла
-# ну и заменяем огромные блоки кода в csv, json(where, no where) на одну функцию
-from parser import parse, tokenize
-# Лексер, парсер
+
 
 # основная исполняющая функция
 def execute(parced_query: dict) -> None:
@@ -20,10 +16,14 @@ def execute(parced_query: dict) -> None:
     else:
         table = parced_query['main_table']
 
-    # читаем csv или json
-    data = read_data(table)
-    if isinstance(data, dict) and 'error' in data:
-        return data
+    # проверяем, бд или нет
+    if table in DB_CONFIG and DB_CONFIG[table].get('type') == 'postgresql':
+        source = DB_CONFIG[table]
+        data = fetch_all_from_postgres(source, source['table'])
+    else:
+        data = read_data(table)
+        if isinstance(data, dict) and 'error' in data:
+            return data
 
     if data is None:
         return {'error': 'Файл пуст или не поддерживается'}
