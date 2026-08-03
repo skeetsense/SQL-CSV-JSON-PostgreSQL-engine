@@ -2,7 +2,7 @@ import csv
 import random
 
 FILE = "../data/big_users.csv"
-ROWS = 1000000
+ROWS = 10000000
 names = ["John", "Vlad", "Diana", "Mike", "Anna", "Tom", "Kate"]
 stacks = ["Java", "Python", "Rust", "Go"]
 

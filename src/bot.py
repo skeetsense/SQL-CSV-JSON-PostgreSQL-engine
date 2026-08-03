@@ -17,7 +17,13 @@ from dotenv import load_dotenv
 load_dotenv()
 TOKEN = os.getenv("BOT_TOKEN")
 
-async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Обрабатывает команду /start
+
+    Отправляет приветствие и краткую инструкцию пользователю
+
+    """
+
     # async - асинхронная функция, позволяет обрабатывать много пользователей не зависая
     # пока ждет ответа от апи может обрабатывать другие запросы, крайне важно
     # update - объект с информацией о событии
@@ -31,7 +37,15 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # update.message - сообщение которое отправил пользователь (в нашем случае - /start)
     # .reply_text() - метод который отправляет ответное сообщение в тот же чат
 
-async def handle_query(update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def handle_query(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Обрабатывает текстовые сообщения, интерпритируя их как SQL-запросы
+
+    Отправляет запрос движку, форматирует результат и возвращает
+    его пользователю в читаемом виде. В случае ошибки выводит
+    понятное сообщение.
+
+    """
+
     query = update.message.text
     # берем текст который написал пользователь
 
@@ -97,4 +111,4 @@ if __name__ == "__main__":
 # python bot.py
 # unset http_proxy
 # unset https_proxy
-# unser ALL_PROXY
+# unset ALL_PROXY

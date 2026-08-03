@@ -1,8 +1,12 @@
 import re
 
-
-# лексер
 def tokenize(query: str) -> list[str]:
+    """Разбивает строку SQL-подобного запроса на токены
+
+    :param query: строка запроса (str)
+    :return: токены (list[str])
+    """
+
     token_pattern = r'(>=|<=|!=|=|>|<|,|;|\'.*?\'|\*|\(|\)|[\w.]+)'
     # регулярка, убирает лишние символы из запроса и разбивает на список
     tokens = re.findall(token_pattern, query)
@@ -10,15 +14,22 @@ def tokenize(query: str) -> list[str]:
 
     keywords = {'SELECT', 'FROM', 'WHERE', 'AND', 'OR', 'LIMIT', 'ORDER', 'BY', 'GROUP', 'MIN', 'MAX', 'COUNT', 'AVG',
                 'SUM', 'INNER', 'JOIN', 'ON'}
-    # ключевые слова для запросов
     tokens = [t.upper() if t.upper() in keywords else t for t in tokens]
     # приводит все ключевые слова в верхний регистр
-    # select -> SELECT
     return tokens
 
 
-# парсер
 def parse(tokens: list[str]) -> dict:
+    """Преобразует список токенов в структуру SQL-подобного запроса
+
+    Анализирует токены, выделяет SELECT, FROM, колонки,
+    а так же опциональные части: WHERE, ORDER BY, LIMIT, GROUP BY, JOIN
+
+    :param tokens: список токенов от лексера('tokenize()')
+    :return: dict со структурой запроса. при ошибке return
+             {'error': '...'}
+    """
+
     data = {
 
     }

@@ -21,7 +21,7 @@ test_csv_select()
 
 def test_join_csv():
     result = execute(parse(tokenize(
-        "SELECT * FROM sales.csv INNER JOIN pizzas.csv ON sales.pizza_id = pizzas.pizza_id WHERE price > 500"
+        "SELECT * FROM my_csv.csv INNER JOIN pizzas.csv ON sales.pizza_id = pizzas.pizza_id WHERE price > 500"
     )))
     expected = [
         {'sale_id': '2', 'pizza_id': '2', 'quantity': '1', 'date': '2026-07-01', 'name': 'Пепперони', 'price': '600'}

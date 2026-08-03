@@ -44,7 +44,7 @@ DB_CONFIG = {
 print(parse(tokenize("SELECT name, age FROM users.csv WHERE age > 20")))
 
 # JOIN с фильтрацией
-print(parse(tokenize("SELECT * FROM sales.csv INNER JOIN pizzas.csv ON sales.pizza_id = pizzas.pizza_id WHERE price > 500")))
+print(parse(tokenize("SELECT * FROM my_csv.csv INNER JOIN pizzas.csv ON sales.pizza_id = pizzas.pizza_id WHERE price > 500")))
 
 # GROUP BY с агрегацией
 print(parse(tokenize("SELECT stack, COUNT(name) FROM users.csv GROUP BY stack ORDER BY stack ASC")))
@@ -62,13 +62,13 @@ print(parse(tokenize("SELECT * FROM non_existent_file.csv")))
 print(parse(tokenize("SELECT name, FROM users.csv")))
 
 # error: неверный JOIN
-print(parse(tokenize("SELECT * FROM sales.csv INNER JOIN pizzas.csv ON sales.pizza_id = pizzas.pizza_id WHERE nonexistent_column > 100")))
+print(parse(tokenize("SELECT * FROM my_csv.csv INNER JOIN pizzas.csv ON sales.pizza_id = pizzas.pizza_id WHERE nonexistent_column > 100")))
 
 # Простой запрос к PostgreSQL
 print(parse(tokenize("SELECT * FROM users_pg WHERE age > 20")))
 
 # JOIN между CSV и PostgreSQL (если sales в CSV, а pizzas в PostgreSQL — настрой конфиг)
-print(parse(tokenize("SELECT * FROM sales.csv INNER JOIN pizzas_pg ON sales.pizza_id = pizzas_pg.pizza_id")))
+print(parse(tokenize("SELECT * FROM my_csv.csv INNER JOIN pizzas_pg ON sales.pizza_id = pizzas_pg.pizza_id")))
 
 ```
 ## Быстрый старт
@@ -149,4 +149,3 @@ docker run -p 8000:8000 sql-engine
 Этот проект создан как демонстрация способности проектировать и реализовывать сложные системы с нуля: от лексера и парсера SQL-подобного синтаксиса до интеграции с PostgreSQL и упаковки в Docker.
 
 Цель — не заменить существующие СУБД, а показать глубокое понимание принципов их работы и навыки построения архитектуры на Python.
-

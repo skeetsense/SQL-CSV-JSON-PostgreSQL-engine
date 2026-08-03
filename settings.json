@@ -1,0 +1,4 @@
+[
+  {"name": "my_postgres", "type":  "postgresql", "dbname": "sk33t_db", "user": "sk33t", "host": "localhost", "password":  ""},
+  {"name": "my_csv.csv", "type":  "csv", "path": "data/users.csv"}
+]

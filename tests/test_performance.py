@@ -21,7 +21,7 @@ def test_cache_speedup():
     # С кешем
     cached_time = measure_time()
 
-    # Без кеша
+    # Без кеша 
     cache_backup = _TO_NUMBER_CACHE.copy()
     _TO_NUMBER_CACHE.clear()
     no_cache_time = measure_time()

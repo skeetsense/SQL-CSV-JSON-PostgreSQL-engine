@@ -1,7 +1,18 @@
 import psycopg2
 from psycopg2 import extras
 
-def fetch_all_from_postgres(table_pg, table_name):
+def fetch_all_from_postgres(table_pg: dict, table_name: str) -> list[dict]:
+    """Адаптер для подключения к БД и возвращает все строки из указанной таблицы
+
+    Использует параметры подключения из 'source_dict', который
+    должен содержать ключи: 'dbname', 'user', 'password', 'host'.
+    Выполняет запрос 'SELECT * FROM {table_name}' и возвращает результат
+
+    :param table_pg: словарь с параметрами подключения к БД
+    :param table_name: имя таблицы в БД для запроса
+    :return: list[dict] с данными из таблицы для дальнейшей обработки
+    """
+
     con = psycopg2.connect(
         # подключаемся к таблице
         dbname=table_pg['dbname'],

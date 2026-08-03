@@ -1,6 +1,7 @@
-from db_config import DB_CONFIG
 import csv, json
 import os
+
+from uvicorn.supervisors.statreload import StatReload
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(BASE_DIR, 'data')
@@ -9,12 +10,20 @@ DATA_DIR = os.path.join(BASE_DIR, 'data')
 _TO_NUMBER_CACHE = {}
 # _to... - '_' - означает, что переменная только для внутреннего использования
 # даже если мы импортируем, мы намекаем "это для использования внутри, не лезь"
-# переводит значение в число, все элементы таблицы csv-file - являются строкой
-def to_number(s):
+
+def to_number(s: str) -> int | float | str:
+    """Преобразует строку в число(float | int)
+
+    если преобразование невозможно - возвращает исходную строку
+    результат кешируется для оптимизации повторных вызовов
+
+    :param s: преобразуемая строка
+    :return: число, в противном случае - исходная строка
+    """
+
     if s in _TO_NUMBER_CACHE:
         return _TO_NUMBER_CACHE[s]
     # проверяем, считали мы это значение раньше или нет
-
     try:
         result = int(s)
     except (ValueError, TypeError):
@@ -30,8 +39,22 @@ def to_number(s):
     return result
 
 
+
 # функция для проверки условий
 def check_condition(condition: dict, row: dict) -> bool:
+    """Проверяет, соответствует ли строка 'row' заданному условию
+
+    сравнивает значение из указанной колонки ('condition['column']')
+    с необходимым значением ('condition['value']') с помощью оператора
+    ('condition['operator']'). Перед сравнением пытается привести
+    оба значения к числу через 'to_number', если хотя бы одно значение
+    НЕ является числом - return False
+
+    :param condition: хештаблица с ключами 'column', 'operator', 'value'
+    :param row: строка из CSV/JSON/BD для проверки
+    :return: True если истинно, иначе False
+    """
+
     operator = condition['operator']
     column = to_number(row[condition['column']])
     value = to_number(condition['value'].strip("'"))
@@ -55,11 +78,22 @@ def check_condition(condition: dict, row: dict) -> bool:
     return False
 
 # для обработки INNER JOIN
-def hash_join(main_rows, join_rows, left_key, right_key):
-    # где main_rows - основная таблица
-    # join rows - присоед. таблица
-    # left key - строка по которой будем искать совпадения
-    # right key - такая же строка для поиска совпадений
+def hash_join(main_rows: list[dict], join_rows: list[dict], left_key: str, right_key: str) -> list[dict]:
+    """Соединяет две таблицы методом Hash Join
+
+    Строит индекс (хеш таблицу) по правой таблице для быстрого поиска
+    затем проходит по левой и находит совпадения за O(1) за каждый поиск.
+    Общая сложность O(N+M)
+
+    :param main_rows: Основная таблица (list[dict], представляющих строки)
+    :param join_rows: Присоединяемая колонка такого же формата
+    :param left_key: Имя колонки в левой таблице для соединения (например, 'pizza_id')
+    :param right_key: Имя колонки в правой таблице для соединения
+
+    :return: list[dict], где каждая строка содержит ключи из обеих таблиц.
+             в противном случае - пустой список где нет совпадений.
+    """
+
     # строим умный каталог
     catalog = {}
     for row in join_rows:
@@ -75,7 +109,7 @@ def hash_join(main_rows, join_rows, left_key, right_key):
         if main_row[left_key] in catalog:
 
             # берем строку main_row - и достаем значение по ключу left_key
-            # тут мы смотрим есть ли это значение среди ключей в catalog - поиск совпадений
+            # смотрим есть ли это значение среди ключей в catalog
 
             join_row = catalog[main_row[left_key]]
             # если проверка прошла - сохраняем полную строку для удобства
@@ -83,16 +117,54 @@ def hash_join(main_rows, join_rows, left_key, right_key):
             # **main_row | **join_row - распаковка словаря. берет все пары ключ-значение и "высыпает их в новый словарь"
 
             result.append(combined_row)
-            # добавляем склееную строку в результат
 
     return result
 
 
-def read_data(table_name):
-    # читает данные из csv/json file и return list(dict{})
-    if table_name in DB_CONFIG:
+_CONFIG_CACHE = None
+def config_hash() -> dict:
+    """Загружает и кеширует конфигурацию источников данных из JSON-файла
+
+    При первом вызове читает 'settings.json', преобразует массив объектов
+    в хеш таблицу (ключ - значение поля 'name') и сохраняет в глобальный кеш.
+    При последующих вызовах возвращает кэшированную версию без повторного чтения файла
+
+    :return: словарь с настройками источников. Ключи - алиасы таблиц,
+             значения - словари с параметрами подключения
+    """
+    global _CONFIG_CACHE
+
+    if _CONFIG_CACHE is not None:
+        return _CONFIG_CACHE
+
+    with open('../settings.json', 'r') as file:
+        array_settings = json.load(file)
+        hash_settings = {}
+
+        for i, elem in enumerate(array_settings):
+            hash_settings[elem["name"]] = elem
+            elem.pop('name', None)
+
+        _CONFIG_CACHE = hash_settings
+        return _CONFIG_CACHE
+
+
+def read_data(table_name: str) -> list[dict] | dict | None:
+    """Читает данные из указанного источника (CSV, JSON) и возвращает их
+
+    Сначала проверяет, есть ли 'table_name' в динамическом конфиге 'config_hash()',
+    читает согласно настройкам. Если нет - пытается найти файл с таким именем
+    в файловой системе (сначала локально, потом в DATA_DIR)
+
+    :param table_name: имя таблицы в конфиге или путь к файлу
+    :return: list[dict] с данными, либо словарь с ошибкой {'error': '...'},
+             либо None если формат файла не поддерживается
+    """
+
+    config_dict = config_hash()
+    if table_name in config_dict:
         # проверяем, если название таблицы из конфигурационного файла то:
-        source = DB_CONFIG[table_name]
+        source = config_dict[table_name]
         # то теперь sourse = словарю который описан для этой таблицы
         if source['type'] == 'csv':
             with open(table_name, 'r') as file:
@@ -120,8 +192,24 @@ def read_data(table_name):
         except FileNotFoundError:
             return {'error': 'файл не существует'}
 
-# заменяет все 4 блока(csv, json, с where и без)
-def process_rows(data, parced_query):
+
+def process_rows(data: list[dict], parced_query: dict) -> list[dict] | dict:
+    """Обрабатывает строки данных в соответствии с переданным SQL-подобным запросом
+
+    Последовательно выполняет операции описанные в запросе:
+    1. Фильтрация (WHERE, OR, AND)
+    2. Группировка и агрегация (GROUP BY, COUNT, MIN, MAX, AVG, SUM)
+    3. Сортировка (ORDER BY)
+    4. Ограничение кол-ва строк (LIMIT)
+
+    :param data: list[dict] для обработки
+    :param parced_query: распарсенный запрос (результат работы 'parse()')
+                         содержит ключи: 'columns', 'where' (опционально),
+                         'group_by' (опционально), 'order_by' (опционально),
+                         'limit' (опционально), 'aggregate' (опционально).
+    :return: list[dict] или dict - словарь с ошибкой, если какое либо условие
+             не может быть обработано.
+    """
 
     if isinstance(data, dict) and 'error' in data:
         return data
