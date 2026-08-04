@@ -29,7 +29,7 @@ def execute(parced_query: dict) -> list[dict] | dict:
     # проверяем, бд или нет
     if table in config and config[table].get('type') == 'postgresql':
         source = config[table]
-        data = fetch_all_from_postgres(source, table)
+        data = fetch_all_from_postgres(source, source['table'])
     else:
         data = read_data(table)
 

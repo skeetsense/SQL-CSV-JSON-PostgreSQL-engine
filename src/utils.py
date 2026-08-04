@@ -1,11 +1,8 @@
 import csv, json
 import os
 
-from uvicorn.supervisors.statreload import StatReload
-
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(BASE_DIR, 'data')
-
 
 _TO_NUMBER_CACHE = {}
 # _to... - '_' - означает, что переменная только для внутреннего использования
@@ -137,7 +134,10 @@ def config_hash() -> dict:
     if _CONFIG_CACHE is not None:
         return _CONFIG_CACHE
 
-    with open('../settings.json', 'r') as file:
+    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    settings_path = os.path.join(base_dir, 'settings.json')
+
+    with open(settings_path, 'r') as file:
         array_settings = json.load(file)
         hash_settings = {}
 
@@ -167,10 +167,10 @@ def read_data(table_name: str) -> list[dict] | dict | None:
         source = config_dict[table_name]
         # то теперь sourse = словарю который описан для этой таблицы
         if source['type'] == 'csv':
-            with open(table_name, 'r') as file:
+            with open(source['path'], 'r') as file:
                 return list(csv.DictReader(file))
         elif source['type'] == 'json':
-            with open(table_name, 'r') as file:
+            with open(source['path'], 'r') as file:
                 return json.load(file)
 
     try:
