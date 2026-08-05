@@ -146,7 +146,7 @@ def config_hash() -> dict:
         return _CONFIG_CACHE
 
 
-def read_data(table_name: str) -> list[dict] | dict | None:
+def read_data(table_name: str) -> list[dict] | None:
     """Читает данные из указанного источника (CSV, JSON) и возвращает их
 
     Сначала проверяет, есть ли 'table_name' в динамическом конфиге 'config_hash()',
@@ -154,8 +154,8 @@ def read_data(table_name: str) -> list[dict] | dict | None:
     в файловой системе (сначала локально, потом в DATA_DIR)
 
     :param table_name: имя таблицы в конфиге или путь к файлу
-    :return: list[dict] с данными, либо словарь с ошибкой {'error': '...'},
-             либо None если формат файла не поддерживается
+    :return: list[dict] с данными, либо None если формат файла не поддерживается
+    :raises LogicError: любая ошибка в логике
     """
 
     config_dict = config_hash()
@@ -190,7 +190,7 @@ def read_data(table_name: str) -> list[dict] | dict | None:
             raise LogicError('Файл не существует')
 
 
-def process_rows(data: list[dict], parced_query: dict) -> list[dict] | dict:
+def process_rows(data: list[dict], parced_query: dict) -> list[dict]:
     """Обрабатывает строки данных в соответствии с переданным SQL-подобным запросом
 
     Последовательно выполняет операции описанные в запросе:
@@ -204,8 +204,8 @@ def process_rows(data: list[dict], parced_query: dict) -> list[dict] | dict:
                          содержит ключи: 'columns', 'where' (опционально),
                          'group_by' (опционально), 'order_by' (опционально),
                          'limit' (опционально), 'aggregate' (опционально).
-    :return: list[dict] или dict - словарь с ошибкой, если какое либо условие
-             не может быть обработано.
+    :return: list[dict]
+    :raises LogicError: любая ошибка в логике
     """
     matched_rows = []
     result = []

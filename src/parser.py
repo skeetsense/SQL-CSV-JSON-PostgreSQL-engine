@@ -4,6 +4,8 @@ from errors import ParserError
 def tokenize(query: str) -> list[str]:
     """Разбивает строку SQL-подобного запроса на токены
 
+    Приводит все ключевые слова к вернему регистру
+
     :param query: строка запроса (str)
     :return: токены (list[str])
     """
@@ -20,13 +22,15 @@ def tokenize(query: str) -> list[str]:
 
 
 def _parse_columns(tokens: str) -> tuple:
-    """Преобразует колонки из токена в структуру SQL-подобного запроса
+    """Извлекает список колонок и агрегатные функции из токенов
 
     А так же преобразует условия ('MIN', 'MAX', 'AVG', 'COUNT', 'SUM', 'FROM')
     в хештаблицу для удобной работы в дальнейшем
 
-    :param tokens: строка запроса преобразованная tokenize()
-    :return: list столбцов
+    :param tokens: список токенов от tokenize().
+    :return: tuple (список колонок, словарь агрегата или None).
+    :raises ParserError: eсли колонки отсутствуют, запятая висячая,
+                         или синтаксис агрегатной функции неверный.
     """
     aggregate = None
     columns = []
@@ -61,10 +65,11 @@ def _parse_columns(tokens: str) -> tuple:
 
 
 def _parse_from(tokens: str) -> str:
-    """Проверяет наличие 'FROM' и преобразует из токена в структуру SQL-подобного запроса
+    """Проверяет наличие 'FROM' и извлекает имя таблицы из токенов после 'FROM'
 
-    :param tokens: строка запроса преобразованная tokenize()
-    :return: строка, название таблицы. в противном случае - dict с ошибкой
+    :param tokens: список токенов от tokenize()
+    :return: имя таблицы (строка)
+    :raises ParserError: усли FROM отсутствует или после него нет названия
     """
     if 'FROM' in tokens:
         try:
@@ -76,12 +81,16 @@ def _parse_from(tokens: str) -> str:
         raise ParserError('Отсутствует обязательное ключевое слово FROM')
 
 
+
 def _parse_join(tokens: str) -> dict:
-    """
+    """Разбирает конструкцию JOIN ... ON ... = ... в токенах.
 
+    Поддерживает INNER JOIN (INNER - опционально). Определяет основную и
+    присоединяемую таблицы, а также ключи для соединения.
 
-    :param tokens:
-    :return:
+    :param tokens: список токенов от tokenize()
+    :return: словарь с ключом 'join', содержащий настройки соединения
+    :raises ParserError: при любых нарушениях синтаксиса JOIN
     """
     data_join = {}
     if  'ON' in tokens and '=' in tokens:
@@ -126,10 +135,14 @@ def _parse_join(tokens: str) -> dict:
 
 
 def _parse_where(tokens: str) -> dict:
-    """
+    """Разбирает конструкцию WHERE в токенах.
 
-    :param tokens:
-    :return:
+    Поддерживает одиночные условия, AND и OR. Каждое условие состоит
+    из трёх токенов: column operator value
+
+    :param tokens: список токенов от tokenize()
+    :return: словарь с ключами 'logic' и 'conditions'
+    :raises ParserError: если WHERE неполное или условие построено неверно
     """
     where_index = tokens.index('WHERE')
     rest = tokens[where_index + 1:]
@@ -190,10 +203,12 @@ def _parse_where(tokens: str) -> dict:
 
 
 def _parse_limit(tokens: str) -> int:
-    """
+    """Извлекает значение LIMIT из токенов.
 
-    :param tokens:
-    :return:
+    :param tokens: список токенов от tokenize()
+    :return: целое число — лимит строк
+    :raises ParserError: Если LIMIT отсутствует, не является числом
+                         или не указано значение
     """
     limit_index = tokens.index('LIMIT')
     if limit_index + 1 < len(tokens):
@@ -210,10 +225,13 @@ def _parse_limit(tokens: str) -> int:
 
 
 def _parse_order(tokens: str) -> tuple:
-    """
+    """Разбирает конструкцию ORDER BY ... ASC/DESC.
 
-    :param tokens:
-    :return:
+    ASC или DESC - опционально. (ASC - по умолчанию)
+
+    :param tokens: список токенов от tokenize()
+    :return: tuple (имя колонки, направление сортировки)
+    :raises ParserError: eсли нарушен синтаксис ORDER BY
     """
     order_index = tokens.index("ORDER")
     if tokens[tokens.index(order_index) + 1] == 'BY':
@@ -244,10 +262,11 @@ def _parse_order(tokens: str) -> tuple:
 
 
 def _parse_group(tokens: str) -> str:
-    """
+    """Разбирает конструкцию GROUP BY ....
 
-    :param tokens:
-    :return:
+    :param tokens: список токенов от tokenize()
+    :return: имя колонки для группировки
+    :raises ParserError: если нарушен синтаксис GROUP BY
     """
     group_index = tokens.index("GROUP")
     if tokens[tokens.index(group_index) + 1] == 'BY':
@@ -268,8 +287,8 @@ def parse(tokens: list[str]) -> dict:
     а так же опциональные части: WHERE, ORDER BY, LIMIT, GROUP BY, JOIN
 
     :param tokens: список токенов от лексера('tokenize()')
-    :return: dict со структурой запроса. при ошибке return
-             {'error': '...'}
+    :return: словарь со структурой запроса
+    :raises ParserError: При любой синтаксической ошибке в запросе
     """
     data = {
 

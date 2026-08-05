@@ -4,7 +4,7 @@ from utils import read_data, process_rows, hash_join
 from errors import ExecutorError, ParserError, LogicError
 
 
-def execute(parced_query: dict) -> list[dict] | dict:
+def execute(parced_query: dict) -> list[dict]:
     """Главный исполнитель. Выполняет SQL-подобный запрос к данным из различных источников
 
     Определяет источник данных (CSV, JSON, PostgreSQL) через конфиг,
@@ -12,7 +12,9 @@ def execute(parced_query: dict) -> list[dict] | dict:
     для фильтрации, сортировки и группировки
 
     :param parced_query: структура запроса от парсера
-    :return: list[dict] с результатом запроса или {'error': '...'}
+    :return: list[dict]]
+    :raises LogicError|ExecutorError|ParserError: ошибка из уровней логики, парсера
+             или ошибка при обработке
     """
     try:
         config = config_hash()
