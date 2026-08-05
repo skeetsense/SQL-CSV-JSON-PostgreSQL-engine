@@ -8,7 +8,7 @@ _TO_NUMBER_CACHE = {}
 # _to... - '_' - означает, что переменная только для внутреннего использования
 # даже если мы импортируем, мы намекаем "это для использования внутри, не лезь"
 
-def to_number(s: str) -> int | float | str:
+def to_number(s: str) -> int | float | str | None:
     """Преобразует строку в число(float | int)
 
     если преобразование невозможно - возвращает исходную строку
@@ -94,26 +94,22 @@ def hash_join(main_rows: list[dict], join_rows: list[dict], left_key: str, right
     # строим умный каталог
     catalog = {}
     for row in join_rows:
-        try:
-            catalog[row[right_key]] = row
-        except KeyError:
-            return {'error': f'колонка {right_key} не найдена'}
-        # создали каталог, было [{}] -> стало {{}}, для O(1) поиска
+        catalog.setdefault(row[right_key], []).append(row)
+        # создали каталог, было [{}] -> стало {x: [ {}, {}, ...], y: [{}]}, для O(1) поиска
 
     # склеиваем данные
     result = []
     for main_row in main_rows:
-        if main_row[left_key] in catalog:
-
-            # берем строку main_row - и достаем значение по ключу left_key
-            # смотрим есть ли это значение среди ключей в catalog
-
-            join_row = catalog[main_row[left_key]]
-            # если проверка прошла - сохраняем полную строку для удобства
-            combined_row = {**main_row, **join_row}
-            # **main_row | **join_row - распаковка словаря. берет все пары ключ-значение и "высыпает их в новый словарь"
-
-            result.append(combined_row)
+        key = main_row.get(left_key)
+        # если есть в словаре ключ left_key - получает значение
+        # в противном случае возвращает None
+        # catalog[key] - список словарей
+        if key in catalog:
+            # есть ли ключ с таким значением в catalog
+            for join_row in catalog[key]:
+                combined_row = {**main_row, **join_row}
+                # **main_row | **join_row - распаковка словаря. берет все пары ключ-значение и "высыпает их в новый словарь"
+                result.append(combined_row)
 
     return result
 
