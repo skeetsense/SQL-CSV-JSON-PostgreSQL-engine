@@ -84,7 +84,7 @@ async def handle_query(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     # чтобы не было спама в чате
 
     await update.message.reply_text(response)
-    # ну и отправляем ответ пользователy
+    # ну и отправляем ответ пользователю
 
 
 # ЗАПУСК БОТА

@@ -1,5 +1,6 @@
 import csv, json
 import os
+from errors import LogicError
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(BASE_DIR, 'data')
@@ -186,7 +187,7 @@ def read_data(table_name: str) -> list[dict] | dict | None:
             with open(path, 'r') as file:
                 return list(csv.DictReader(file))
         except FileNotFoundError:
-            return {'error': 'файл не существует'}
+            raise LogicError('Файл не существует')
 
 
 def process_rows(data: list[dict], parced_query: dict) -> list[dict] | dict:
@@ -206,10 +207,6 @@ def process_rows(data: list[dict], parced_query: dict) -> list[dict] | dict:
     :return: list[dict] или dict - словарь с ошибкой, если какое либо условие
              не может быть обработано.
     """
-
-    if isinstance(data, dict) and 'error' in data:
-        return data
-
     matched_rows = []
     result = []
     grouped = False
@@ -250,7 +247,7 @@ def process_rows(data: list[dict], parced_query: dict) -> list[dict] | dict:
             try:
                 key = row[parced_query['group_by']]
             except KeyError:
-                return {'error': f'колонка в группировке не существует'}
+                raise LogicError('Колонка в группировке не существует')
             if key not in groups:
                 groups[key] = []
             groups[key].append(row)
@@ -287,7 +284,7 @@ def process_rows(data: list[dict], parced_query: dict) -> list[dict] | dict:
                 reverse=reverse
             )
         except TypeError:
-            return {'error': 'сортировка по несуществующей колонке'}
+            raise LogicError('Сортировка по несуществующей колонке')
 
     limit = parced_query.get('limit')
     for i, row in enumerate(matched_rows):
@@ -309,7 +306,7 @@ def process_rows(data: list[dict], parced_query: dict) -> list[dict] | dict:
                     try:
                         row_data[col] = row[col]
                     except KeyError:
-                        return {'error': f'колонка {col} не существует'}
+                        raise LogicError(f'Колонка {col} не существует')
                 result.append(row_data)
 
     return result

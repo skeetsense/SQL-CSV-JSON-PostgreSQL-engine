@@ -1,4 +1,5 @@
 import re
+from errors import ParserError
 
 def tokenize(query: str) -> list[str]:
     """Разбивает строку SQL-подобного запроса на токены
@@ -25,18 +26,19 @@ def _parse_columns(tokens: str) -> tuple:
     в хештаблицу для удобной работы в дальнейшем
 
     :param tokens: строка запроса преобразованная tokenize()
-    :return: list столбцов, либо dict с ошибкой
+    :return: list столбцов
     """
     aggregate = None
     columns = []
     ignore = -1
     for idx, i in enumerate(tokens[1:], start=1):
-        if idx <= ignore:
-            continue
 
         if i == ',':
             if tokens[idx + 1] in ('MIN', 'MAX', 'AVG', 'COUNT', 'SUM', 'FROM'):
-                return ({'error': 'Висячая запятая'}, None)
+                raise ParserError('Висячая запятая')
+            continue
+
+        if idx <= ignore:
             continue
 
         if i in ('MIN', 'MAX', 'AVG', 'COUNT', 'SUM'):
@@ -47,14 +49,14 @@ def _parse_columns(tokens: str) -> tuple:
                 }
                 ignore = idx + 3
             else:
-                return ({"error": "GROUP BY построен неправильно"}, None)
+                raise ParserError("GROUP BY построен неправильно")
         elif i == "FROM":
             break
         else:
             columns.append(i)
 
     if not columns:
-        return ({'error': 'Нет столбцов'}, None)
+        raise ParserError('Нет столбцов')
     return columns, aggregate
 
 
@@ -67,16 +69,16 @@ def _parse_from(tokens: str) -> str:
     if 'FROM' in tokens:
         try:
             main_table = tokens[tokens.index('FROM') + 1]
+            return main_table
         except IndexError:
-            return {"error": "Отсутствует название файла"}
+            raise ParserError("Отсутствует название файла")
     else:
-        return {'error': 'Отсутствует обязательное ключевое слово FROM'}
-
-    return main_table
+        raise ParserError('Отсутствует обязательное ключевое слово FROM')
 
 
 def _parse_join(tokens: str) -> dict:
     """
+
 
     :param tokens:
     :return:
@@ -91,18 +93,18 @@ def _parse_join(tokens: str) -> dict:
             if tokens[join_index - 1] == 'INNER':
                 pass
             else:
-                return {'error': 'inner error'}
+                raise ParserError('Неправильное использование JOIN с INNER')
 
         elif join_index - from_index == 2 and 'INNER' not in tokens:
             pass
         else:
-            return {'error': 'INNER JOIN error'}
+            raise ParserError('INNER JOIN error')
 
         try:
             data_join['join']['main_table'] = tokens[from_index + 1]
             data_join['join']['join_table'] = tokens[join_index + 1]
         except IndexError:
-            return {"error": "Отсутствует название файла"}
+            raise ParserError("Отсутствует название файла")
 
         if tokens[join_index + 2] == "ON":
             on_index = tokens.index('ON')
@@ -111,19 +113,19 @@ def _parse_join(tokens: str) -> dict:
                 try:
                     data_join['join']['right_key'] = tokens[on_index + 3]
                 except IndexError:
-                    return {'error': 'нет правого токена join'}
+                    raise ParserError('Нет правого токена join')
             else:
-                return {'error': 'неверное ON'}
-
+                raise ParserError('Неверное ON')
         else:
-            return {'error': 'отсутствует название таблицы'}
+            raise ParserError('Отсутствует название таблицы')
+
     else:
-        return {'error': 'отсутствует \'=\' или \'ON\''}
+        raise ParserError('Отсутствует \'=\' или \'ON\'')
 
     return data_join
 
 
-def _parse_where(tokens: str) -> dict[dict]:
+def _parse_where(tokens: str) -> dict:
     """
 
     :param tokens:
@@ -133,7 +135,7 @@ def _parse_where(tokens: str) -> dict[dict]:
     rest = tokens[where_index + 1:]
 
     if len(rest) < 3:
-        return {"error": "Отсутствует условие"}
+        raise ParserError("Отсутствует условие")
         # если условие есть, меньше чем 3 элемента в rest быть НЕ МОЖЕТ
 
     logic = None
@@ -168,7 +170,7 @@ def _parse_where(tokens: str) -> dict[dict]:
                 'value': current[2].strip("'")
             })
         else:
-            return {"error": "Условие построено неправильно"}
+            raise ParserError("Условие построено неправильно")
 
         # обрабатывает конец запроса, когда впереди OR или AND нету
         where = {'logic': logic, 'conditions': conditions}
@@ -198,11 +200,13 @@ def _parse_limit(tokens: str) -> int:
         try:
             limit = int(tokens[limit_index + 1])
         except ValueError:
-            return {"error": "LIMIT должен быть числом"}
+            raise ParserError("LIMIT должен быть числом")
     else:
-        return {"error": "Отсутствует значение LIMIT"}
+        raise ParserError("Отсутствует значение LIMIT")
 
     return limit
+
+
 
 
 def _parse_order(tokens: str) -> tuple:
@@ -229,14 +233,12 @@ def _parse_order(tokens: str) -> tuple:
                 else:
                     # по умолчанию если явно не указано в запросе
                     order_direction = 'ASC'
-
             else:
-                return ({"error": "Неверный ORDER BY (ORDER BY column (ASC/DESC))"}, None)
-
+                raise ParserError("Неверный ORDER BY (ORDER BY column (ASC/DESC))")
         else:
-            return ({"error": "Неверный ORDER BY"}, None)
+            raise ParserError("Неверный ORDER BY")
     else:
-        return ({'error': "Отсутствует часть ключевого слова (\'BY\')"}, None)
+        raise ParserError("Отсутствует часть ключевого слова (\'BY\')")
 
     return order_by, order_direction
 
@@ -252,9 +254,9 @@ def _parse_group(tokens: str) -> str:
         try:
             group_by = tokens[group_index + 2]
         except IndexError:
-            return {"error": "group by построен неправильно"}
+            raise ParserError("GROUP BY построен неправильно")
     else:
-        return {"error": "GROUP !!BY!!"}
+        raise ParserError("BY является обязательным составляющим ключевого слова GROUP BY")
 
     return group_by
 
@@ -275,51 +277,37 @@ def parse(tokens: list[str]) -> dict:
     # aggregate - дополнительный словарь для структуры условий
 
     if not tokens or tokens[0] != 'SELECT':
-        return {"error": "SELECT не найден"}
+        raise ParserError("SELECT не найден")
 
     data['command'] = 'SELECT'
     columns, aggregate = _parse_columns(tokens)
 
-    if isinstance(columns, dict) and 'error' in columns:
-        return columns
     if aggregate:
         data['aggregate'] = aggregate
     data['columns'] = columns
 
     if 'JOIN' in tokens:
         data_join = _parse_join(tokens)
-        if isinstance(data_join, dict) and 'error' in data_join:
-            return data_join
         data = {**data, **data_join}
     else:
         main_table = _parse_from(tokens)
-        if isinstance(main_table, dict) and 'error' in main_table:
-            return main_table
         data['main_table'] = main_table
 
     if 'WHERE' in tokens:
         where = _parse_where(tokens)
-        if isinstance(where, dict) and 'error' in where:
-            return where
         data['where'] = where
 
     if 'LIMIT' in tokens:
         limit = _parse_limit(tokens)
-        if isinstance(limit, dict) and 'error' in limit:
-            return limit
         data['limit'] = limit
 
     if "ORDER" in tokens:
         order_by, order_direction = _parse_order(tokens)
-        if isinstance(order_by, dict) and 'error' in order_by:
-            return order_by
         data['order_by'] = order_by
         data['order_direction'] = order_direction
 
     if "GROUP" in tokens:
         group_by = _parse_group(tokens)
-        if isinstance(group_by, dict) and 'error' in group_by:
-            return group_by
         data['group_by'] = group_by
 
     return data
