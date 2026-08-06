@@ -1,4 +1,4 @@
-import time, sys, os
+import time, sys, os, pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 from parser import parse, tokenize
 from SQLEngine import execute
@@ -14,6 +14,9 @@ def measure_time():
     end = time.perf_counter()
     return (end - start) / ITERATIONS
 
+DATA_FILE = 'data/big_users.csv'
+
+@pytest.mark.skipif(not os.path.exists(DATA_FILE), reason="Файл с большими данными не найден")
 def test_cache_speedup():
     # Прогрев
     execute(parse(tokenize(QUERY)))
