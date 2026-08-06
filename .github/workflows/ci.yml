@@ -24,6 +24,23 @@ jobs:
         # способ запустить одну и ту же задачу на нескольких версиях
         # в нашем случае - только 3.12
 
+    services:
+      # поможет в создании локальной бд на виртуальной машине
+      # чтобы тест с бд проходил
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: sk33t
+          POSTGRES_DB: sk33t_db
+          POSTGRES_PASSWORD: ""
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     steps:
       # шаги внутри задачи
       - name: Checkout code
@@ -39,6 +56,12 @@ jobs:
       - name: Install dependecies
         run: pip install -r requirements.txt
         # устанавливаем зависимости (run: "запусти в консоли эту строку")
+
+      - name: Init test DB
+        run: |
+          sudo apt install -y postgresql-client
+          psql -h localhost -U sk33t -d sk33t_db -c "CREATE TABLE users (name TEXT, age INT, stack TEXT, salary INT, city TEXT); INSERT INTO users VALUES ('John', 26, 'Java', 80000, 'NY'), ('Vlad', 18, 'Python', 60000, 'SPB'), ('Mike', 30, 'Java', 90000, 'MSK');"
+
       - name: Run tests
         run: pytest tests/
         # запускаем наши тесты
