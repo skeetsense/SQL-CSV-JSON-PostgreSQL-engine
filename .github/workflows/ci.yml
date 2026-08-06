@@ -60,6 +60,7 @@ jobs:
       - name: Init test DB
         run: |
           sudo apt install -y postgresql-client
+          export PGPASSWORD=testpass
           psql -h localhost -U sk33t -d sk33t_db -c "CREATE TABLE users (name TEXT, age INT, stack TEXT, salary INT, city TEXT); INSERT INTO users VALUES ('John', 26, 'Java', 80000, 'NY'), ('Vlad', 18, 'Python', 60000, 'SPB'), ('Mike', 30, 'Java', 90000, 'MSK');"
 
       - name: Run tests
