@@ -32,7 +32,7 @@ jobs:
         env:
           POSTGRES_USER: sk33t
           POSTGRES_DB: sk33t_db
-          POSTGRES_PASSWORD: ""
+          POSTGRES_PASSWORD: "testpass"
         ports:
           - 5432:5432
         options: >-

@@ -1,5 +1,5 @@
 [
-  {"name": "users_pg", "type":  "postgresql", "dbname": "sk33t_db", "user": "sk33t", "host": "localhost", "password":  "", "table":  "users"},
+  {"name": "users_pg", "type":  "postgresql", "dbname": "sk33t_db", "user": "sk33t", "host": "localhost", "password":  "testpass", "table":  "users"},
   {"name": "my_csv.csv", "type":  "csv", "path": "data/my_csv.csv"},
   {"name": "empty_file.csv", "type":  "csv", "path": "data/empty_file.csv"},
   {"name": "pizzas.csv", "type":  "csv", "path": "data/pizzas.csv"},
