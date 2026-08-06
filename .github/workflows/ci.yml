@@ -1,0 +1,44 @@
+name: Python CI
+# человеческое имя для workflows
+# будет отображаться в actions на гите
+
+on:
+  # триггеры
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  # тесты запускаются, когда:
+  # 1. git push
+  # 2. создание pull request в основную ветку
+
+jobs:
+  # задачи
+  test:
+    # одна задача с именем 'test'
+    runs-on: ubuntu-latest
+    # будет запускаться на пк с убунту последний версии
+    strategy:
+      matrix:
+        python-version: ["3.12"]
+        # способ запустить одну и ту же задачу на нескольких версиях
+        # в нашем случае - только 3.12
+
+    steps:
+      # шаги внутри задачи
+      - name: Checkout code
+        uses: actions/checkout@v4
+        # первый шаг - скачать код из репозитория
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          # второй шаг - установить пайтон нужной версии
+
+      - name: Install dependecies
+        run: pip install -r requirements.txt
+        # устанавливаем зависимости (run: "запусти в консоли эту строку")
+      - name: Run tests
+        run: pytest tests/
+        # запускаем наши тесты
