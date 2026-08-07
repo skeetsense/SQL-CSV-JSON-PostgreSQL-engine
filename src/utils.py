@@ -164,10 +164,18 @@ def read_data(table_name: str) -> list[dict] | None:
         source = config_dict[table_name]
         # то теперь sourse = словарю который описан для этой таблицы
         if source['type'] == 'csv':
-            with open(source['path'], 'r') as file:
+            path = source['path']
+            if not os.path.isabs(path):
+                # если путь не абсолютный то
+                path = os.path.join(DATA_DIR, path)
+                # берем абсолютный
+            with open(path, 'r') as file:
                 return list(csv.DictReader(file))
         elif source['type'] == 'json':
-            with open(source['path'], 'r') as file:
+            path = source['path']
+            if not os.path.isabs(path):
+                path = os.path.join(DATA_DIR, path)
+            with open(path, 'r') as file:
                 return json.load(file)
 
     try:

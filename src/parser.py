@@ -329,14 +329,18 @@ def parse(tokens: list[str]) -> dict:
     main_table, index = _parse_from(tokens, index)
     data['main_table'] = main_table
 
-    # опциональный JOIN
-    if index < len(tokens) and tokens[index] == 'JOIN':
-        join_dict, index = _parse_join(tokens, index)
-        join_dict['join']['main_table'] = main_table
-        # добавляем поле в структуру join-a
-        data = {**data, **join_dict}
-        # мержим
-        # структура осталась такой же как и до перехода на рекурсивный спуск
+    # опциональный JOIN (+INNER)
+    if index < len(tokens) and tokens[index] in ('JOIN', 'INNER'):
+        # если курсор остановился на inner: index + 1
+        if tokens[index] == 'INNER':
+            index += 1
+        if index < len(tokens) and tokens[index] == 'JOIN':
+            join_dict, index = _parse_join(tokens, index)
+            join_dict['join']['main_table'] = main_table
+            # добавляем поле в структуру join-a
+            data = {**data, **join_dict}
+            # мержим
+            # структура осталась такой же как и до перехода на рекурсивный спуск
 
     # опциональный WHERE
     if index < len(tokens) and tokens[index] == 'WHERE':
