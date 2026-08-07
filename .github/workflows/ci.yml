@@ -12,6 +12,14 @@ on:
   # 1. git push
   # 2. создание pull request в основную ветку
 
+env:
+  DB_USERS_USER: sk33t
+  DB_USERS_PASSWORD: testpass
+  DB_USERS_HOST: localhost
+  DB_USERS_DBNAME: sk33t_db
+  DB_USERS_TABLE: users
+
+
 jobs:
   # задачи
   test:
