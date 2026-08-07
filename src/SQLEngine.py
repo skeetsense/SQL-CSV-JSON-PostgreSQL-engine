@@ -1,4 +1,4 @@
-from utils import config_hash
+from config_hash import config_hash
 from db_adapter import fetch_all_from_postgres
 from utils import read_data, process_rows, hash_join
 from errors import ExecutorError, ParserError, LogicError

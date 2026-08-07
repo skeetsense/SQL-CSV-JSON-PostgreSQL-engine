@@ -1,6 +1,7 @@
 import csv, json
 import os
 from errors import LogicError
+from config_hash import config_hash
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(BASE_DIR, 'data')
@@ -113,37 +114,6 @@ def hash_join(main_rows: list[dict], join_rows: list[dict], left_key: str, right
                 result.append(combined_row)
 
     return result
-
-
-_CONFIG_CACHE = None
-def config_hash() -> dict:
-    """Загружает и кеширует конфигурацию источников данных из JSON-файла
-
-    При первом вызове читает 'settings.json', преобразует массив объектов
-    в хеш таблицу (ключ - значение поля 'name') и сохраняет в глобальный кеш.
-    При последующих вызовах возвращает кэшированную версию без повторного чтения файла
-
-    :return: словарь с настройками источников. Ключи - алиасы таблиц,
-             значения - словари с параметрами подключения
-    """
-    global _CONFIG_CACHE
-
-    if _CONFIG_CACHE is not None:
-        return _CONFIG_CACHE
-
-    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    settings_path = os.path.join(base_dir, 'settings.json')
-
-    with open(settings_path, 'r') as file:
-        array_settings = json.load(file)
-        hash_settings = {}
-
-        for i, elem in enumerate(array_settings):
-            hash_settings[elem["name"]] = elem
-            elem.pop('name', None)
-
-        _CONFIG_CACHE = hash_settings
-        return _CONFIG_CACHE
 
 
 def read_data(table_name: str) -> list[dict] | None:

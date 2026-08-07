@@ -34,6 +34,8 @@ test_join_csv()
 
 
 def test_postgresql_users_pg():
+    import utils
+    utils._CONFIG_CACHE = None
     result = execute(parse(tokenize("SELECT * FROM users_pg WHERE age > 20")))
     # Проверяем, что результат — список словарей и что он не пустой
     assert isinstance(result, list)
